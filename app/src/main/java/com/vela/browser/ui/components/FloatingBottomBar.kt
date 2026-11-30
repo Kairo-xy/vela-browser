@@ -1,15 +1,23 @@
 package com.vela.browser.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -37,9 +45,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,15 +77,29 @@ fun FloatingBottomBar(
     val mutedTint = if (isIncognito) Color(0xFF94A3B8) else colors.textSecondary
     val backEnabled = !activeTab.isHome || activeTab.canGoBack
 
+    val pillInteraction = remember { MutableInteractionSource() }
+    val pillPressed by pillInteraction.collectIsPressedAsState()
+    val pillScale by animateFloatAsState(
+        targetValue = if (pillPressed) 0.96f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "pillScale"
+    )
+
     AnimatedVisibility(
         visible = visible,
         enter = slideInVertically(
-            initialOffsetY = { it / 2 },
-            animationSpec = tween(220)
-        ) + fadeIn(tween(180)),
+            initialOffsetY = { it },
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            )
+        ) + fadeIn(tween(220)),
         exit = slideOutVertically(
-            targetOffsetY = { it / 2 },
-            animationSpec = tween(180)
+            targetOffsetY = { it },
+            animationSpec = tween(190)
         ) + fadeOut(tween(150)),
         modifier = modifier
     ) {
@@ -105,10 +129,16 @@ fun FloatingBottomBar(
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp)
-                    .clickable { onAddressClick() },
+                    .scale(pillScale)
+                    .clickable(
+                        interactionSource = pillInteraction,
+                        indication = null,
+                        onClick = onAddressClick
+                    ),
                 shape = CircleShape,
                 elevation = 10.dp,
-                isIncognito = isIncognito
+                isIncognito = isIncognito,
+                pressed = pillPressed
             ) {
                 Box(modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Row(
@@ -159,12 +189,21 @@ fun FloatingBottomBar(
                             },
                             modifier = Modifier.size(34.dp)
                         ) {
-                            Icon(
-                                imageVector = if (activeTab.isLoading) Icons.Rounded.Close else Icons.Rounded.Refresh,
-                                contentDescription = if (activeTab.isLoading) "Stop loading" else "Reload",
-                                tint = if (activeTab.isHome) mutedTint.copy(alpha = 0.55f) else iconTint,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            AnimatedContent(
+                                targetState = activeTab.isLoading,
+                                transitionSpec = {
+                                    (fadeIn(tween(150)) + scaleIn(initialScale = 0.75f)) togetherWith
+                                        (fadeOut(tween(120)) + scaleOut(targetScale = 0.75f))
+                                },
+                                label = "reloadStopIcon"
+                            ) { loading ->
+                                Icon(
+                                    imageVector = if (loading) Icons.Rounded.Close else Icons.Rounded.Refresh,
+                                    contentDescription = if (loading) "Stop loading" else "Reload",
+                                    tint = if (activeTab.isHome) mutedTint.copy(alpha = 0.55f) else iconTint,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
 

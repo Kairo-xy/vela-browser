@@ -21,6 +21,20 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -252,51 +266,77 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .background(colors.background)
                 ) {
-                    if (activeTab.isHome) {
-                        HomeScreen(
-                            favorites = favorites,
-                            isIncognito = activeTab.isIncognito,
-                            onOpenUrl = openUrlInActiveTab,
-                            onFocusSearch = { showAddressOverlay = true },
-                            onAddFavorite = { title, url -> viewModel.addOrToggleFavorite(title, url) },
-                            onUpdateFavorite = { id, title, url -> viewModel.updateFavorite(id, title, url) },
-                            onRemoveFavorite = { id -> viewModel.removeFavorite(id) },
-                            onMoveFavorite = { id, delta -> viewModel.moveFavorite(id, delta) }
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .statusBarsPadding()
-                        ) {
-                            AndroidView(
-                                factory = { ctx ->
-                                    FrameLayout(ctx).apply {
+                    AnimatedContent(
+                        targetState = activeTab.isHome,
+                        transitionSpec = {
+                            (fadeIn(tween(220)) + scaleIn(initialScale = 0.985f, animationSpec = tween(220))) togetherWith
+                                fadeOut(tween(180))
+                        },
+                        label = "homeWebTransition"
+                    ) { isHome ->
+                        if (isHome) {
+                            HomeScreen(
+                                favorites = favorites,
+                                isIncognito = activeTab.isIncognito,
+                                onOpenUrl = openUrlInActiveTab,
+                                onFocusSearch = { showAddressOverlay = true },
+                                onAddFavorite = { title, url -> viewModel.addOrToggleFavorite(title, url) },
+                                onUpdateFavorite = { id, title, url -> viewModel.updateFavorite(id, title, url) },
+                                onRemoveFavorite = { id -> viewModel.removeFavorite(id) },
+                                onMoveFavorite = { id, delta -> viewModel.moveFavorite(id, delta) }
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .statusBarsPadding()
+                            ) {
+                                AndroidView(
+                                    factory = { ctx ->
+                                        FrameLayout(ctx).apply {
+                                            val wv = webViewManager.getOrCreateWebView(activeTab.id, activeTab.isIncognito)
+                                            (wv.parent as? ViewGroup)?.removeView(wv)
+                                            addView(wv)
+                                            if (wv.url.isNullOrBlank() && activeTab.url.isNotBlank()) {
+                                                wv.loadUrl(activeTab.url)
+                                            }
+                                        }
+                                    },
+                                    update = { container ->
                                         val wv = webViewManager.getOrCreateWebView(activeTab.id, activeTab.isIncognito)
-                                        (wv.parent as? ViewGroup)?.removeView(wv)
-                                        addView(wv)
+                                        if (container.getChildAt(0) !== wv) {
+                                            container.removeAllViews()
+                                            (wv.parent as? ViewGroup)?.removeView(wv)
+                                            container.addView(wv)
+                                        }
                                         if (wv.url.isNullOrBlank() && activeTab.url.isNotBlank()) {
                                             wv.loadUrl(activeTab.url)
                                         }
-                                    }
-                                },
-                                update = { container ->
-                                    val wv = webViewManager.getOrCreateWebView(activeTab.id, activeTab.isIncognito)
-                                    if (container.getChildAt(0) !== wv) {
-                                        container.removeAllViews()
-                                        (wv.parent as? ViewGroup)?.removeView(wv)
-                                        container.addView(wv)
-                                    }
-                                    if (wv.url.isNullOrBlank() && activeTab.url.isNotBlank()) {
-                                        wv.loadUrl(activeTab.url)
-                                    }
-                                },
-                                modifier = Modifier.fillMaxSize()
-                            )
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                         }
                     }
 
-                    if (showFindInPage && !activeTab.isHome) {
+                    AnimatedVisibility(
+                        visible = showFindInPage && !activeTab.isHome,
+                        enter = slideInVertically(
+                            initialOffsetY = { -it },
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        ) + fadeIn(tween(180)),
+                        exit = slideOutVertically(
+                            targetOffsetY = { -it },
+                            animationSpec = tween(150)
+                        ) + fadeOut(tween(140)),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .statusBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 10.dp)
+                    ) {
                         FindInPageBar(
                             query = findQuery,
                             onQueryChange = { next ->
@@ -310,11 +350,7 @@ class MainActivity : ComponentActivity() {
                                 showFindInPage = false
                                 findQuery = ""
                                 webViewManager.getWebView(activeTab.id)?.clearMatches()
-                            },
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .statusBarsPadding()
-                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                            }
                         )
                     }
 
@@ -333,7 +369,11 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
 
-                    if (showAddressOverlay) {
+                    AnimatedVisibility(
+                        visible = showAddressOverlay,
+                        enter = fadeIn(tween(180)),
+                        exit = fadeOut(tween(150))
+                    ) {
                         AddressEditOverlay(
                             initialUrl = if (activeTab.isHome) "" else activeTab.url,
                             isIncognito = activeTab.isIncognito,
@@ -347,7 +387,20 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    if (showTabSwitcher) {
+                    AnimatedVisibility(
+                        visible = showTabSwitcher,
+                        enter = scaleIn(
+                            initialScale = 0.93f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioLowBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        ) + fadeIn(tween(200)),
+                        exit = scaleOut(
+                            targetScale = 0.94f,
+                            animationSpec = tween(160)
+                        ) + fadeOut(tween(150))
+                    ) {
                         TabSwitcherOverlay(
                             tabs = tabs,
                             activeTabId = activeTab.id,
@@ -435,7 +488,20 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    if (showSettings) {
+                    AnimatedVisibility(
+                        visible = showSettings,
+                        enter = slideInHorizontally(
+                            initialOffsetX = { it },
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        ) + fadeIn(tween(180)),
+                        exit = slideOutHorizontally(
+                            targetOffsetX = { it },
+                            animationSpec = tween(200)
+                        ) + fadeOut(tween(150))
+                    ) {
                         SettingsScreen(
                             settings = settings,
                             blockedCount = blockedCount,

@@ -1,9 +1,16 @@
 package com.vela.browser.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +48,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +56,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,6 +88,30 @@ fun HomeScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var editingTarget by remember { mutableStateOf<FavoriteItem?>(null) }
 
+    val headerProgress = remember { Animatable(0f) }
+    val cardsProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        headerProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessLow
+            )
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(70)
+        cardsProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessLow
+            )
+        )
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -100,7 +134,14 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = headerProgress.value.coerceIn(0f, 1f)
+                            translationY = (1f - headerProgress.value) * 32f
+                        }
+                ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -176,11 +217,36 @@ fun HomeScreen(
 
             if (favorites.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
+                    val cardInteraction = remember { MutableInteractionSource() }
+                    val cardPressed by cardInteraction.collectIsPressedAsState()
+                    val cardScale by animateFloatAsState(
+                        targetValue = if (cardPressed) 0.965f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        label = "emptyCardScale"
+                    )
+
                     LiquidGlassSurface(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                alpha = cardsProgress.value.coerceIn(0f, 1f)
+                                translationY = (1f - cardsProgress.value) * 44f
+                                val s = (0.94f + 0.06f * cardsProgress.value) * cardScale
+                                scaleX = s
+                                scaleY = s
+                            }
+                            .clickable(
+                                interactionSource = cardInteraction,
+                                indication = null,
+                                onClick = onFocusSearch
+                            ),
                         shape = RoundedCornerShape(24.dp),
-                        elevation = 6.dp,
-                        isIncognito = isIncognito
+                        elevation = 8.dp,
+                        isIncognito = isIncognito,
+                        pressed = cardPressed
                     ) {
                         Column(
                             modifier = Modifier
@@ -204,7 +270,6 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .clickable { onFocusSearch() }
                                     .padding(vertical = 8.dp, horizontal = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -227,10 +292,30 @@ fun HomeScreen(
                 }
             } else {
                 itemsIndexed(favorites, key = { _, item -> item.id }) { index, item ->
+                    val favInteraction = remember { MutableInteractionSource() }
+                    val favPressed by favInteraction.collectIsPressedAsState()
+                    val favScale by animateFloatAsState(
+                        targetValue = if (favPressed) 0.95f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        label = "favScale"
+                    )
+
                     LiquidGlassSurface(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .graphicsLayer {
+                                alpha = cardsProgress.value.coerceIn(0f, 1f)
+                                translationY = (1f - cardsProgress.value) * (36f + index * 10f)
+                                val s = (0.94f + 0.06f * cardsProgress.value) * favScale
+                                scaleX = s
+                                scaleY = s
+                            }
                             .combinedClickable(
+                                interactionSource = favInteraction,
+                                indication = null,
                                 onClick = {
                                     if (!isEditingFavorites) {
                                         onOpenUrl(item.url)
@@ -242,7 +327,8 @@ fun HomeScreen(
                             ),
                         shape = RoundedCornerShape(20.dp),
                         elevation = 6.dp,
-                        isIncognito = isIncognito
+                        isIncognito = isIncognito,
+                        pressed = favPressed
                     ) {
                         Column(
                             modifier = Modifier

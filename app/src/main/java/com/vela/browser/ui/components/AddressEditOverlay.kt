@@ -1,5 +1,9 @@
 package com.vela.browser.ui.components
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -47,6 +51,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
@@ -87,8 +92,20 @@ fun AddressEditOverlay(
         )
     }
 
+    val enterAnim = remember { Animatable(0f) }
+
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
+    }
+
+    LaunchedEffect(Unit) {
+        enterAnim.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioLowBouncy,
+                stiffness = Spring.StiffnessMediumLow
+            )
+        )
     }
 
     val query = textState.text.trim()
@@ -130,7 +147,20 @@ fun AddressEditOverlay(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .animateContentSize(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                )
+                .graphicsLayer {
+                    alpha = enterAnim.value.coerceIn(0f, 1f)
+                    translationY = (1f - enterAnim.value) * 60f
+                    val s = 0.95f + 0.05f * enterAnim.value
+                    scaleX = s
+                    scaleY = s
+                },
             verticalArrangement = Arrangement.Bottom
         ) {
             if (suggestions.isNotEmpty()) {

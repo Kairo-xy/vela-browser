@@ -4,10 +4,13 @@ import android.graphics.Bitmap
 import android.provider.Settings
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -29,8 +32,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -54,32 +59,45 @@ fun LiquidGlassSurface(
     shape: Shape = RoundedCornerShape(24.dp),
     elevation: Dp = 10.dp,
     isIncognito: Boolean = false,
+    pressed: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val colors = LocalVelaColors.current
     val surfaceStyle = LocalSurfaceStyle.current
 
+    val animatedElevation by animateDpAsState(
+        targetValue = if (pressed) (elevation * 1.35f).coerceAtLeast(12.dp) else elevation,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "glassElevation"
+    )
+
     val fillBrush = when (surfaceStyle) {
         SurfaceStyle.LIQUID_GLASS -> {
             if (isIncognito) {
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xD6222638),
-                        Color(0xC2171A28)
+                Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color(0xDC2A3048),
+                        0.45f to Color(0xBD1B2033),
+                        1.0f to Color(0xCC141826)
                     )
                 )
             } else if (colors.isDark) {
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xCC232B3A),
-                        Color(0xBA181F2C)
+                Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color(0xD42A3549),
+                        0.45f to Color(0xB21A2232),
+                        1.0f to Color(0xC4141B28)
                     )
                 )
             } else {
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xD9FFFFFF),
-                        Color(0xB8F8FAFC)
+                Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color(0xE8FFFFFF),
+                        0.5f to Color(0xBDF4F8FC),
+                        1.0f to Color(0xD4E9F0F8)
                     )
                 )
             }
@@ -105,17 +123,19 @@ fun LiquidGlassSurface(
     val borderBrush = when (surfaceStyle) {
         SurfaceStyle.LIQUID_GLASS -> {
             if (colors.isDark || isIncognito) {
-                Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.24f),
-                        Color.White.copy(alpha = 0.06f)
+                Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color.White.copy(alpha = if (pressed) 0.45f else 0.32f),
+                        0.45f to Color.White.copy(alpha = 0.08f),
+                        1.0f to Color.White.copy(alpha = 0.18f)
                     )
                 )
             } else {
-                Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.95f),
-                        Color(0x3394A3B8)
+                Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color.White.copy(alpha = 0.98f),
+                        0.5f to Color(0x4594A3B8),
+                        1.0f to Color.White.copy(alpha = 0.72f)
                     )
                 )
             }
@@ -131,21 +151,43 @@ fun LiquidGlassSurface(
     }
 
     val shadowColor = if (colors.isDark || isIncognito) {
-        Color.Black.copy(alpha = 0.45f)
+        Color.Black.copy(alpha = 0.50f)
     } else {
-        Color(0x1F0F172A)
+        Color(0x260F172A)
     }
+
+    val specularAlpha by animateFloatAsState(
+        targetValue = if (pressed) 0.22f else 0.11f,
+        animationSpec = tween(durationMillis = 160),
+        label = "specularAlpha"
+    )
 
     Box(
         modifier = modifier
             .shadow(
-                elevation = elevation,
+                elevation = animatedElevation,
                 shape = shape,
                 ambientColor = shadowColor,
                 spotColor = shadowColor
             )
             .clip(shape)
             .background(fillBrush)
+            .drawWithContent {
+                drawContent()
+                if (surfaceStyle == SurfaceStyle.LIQUID_GLASS) {
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = specularAlpha),
+                                Color.Transparent,
+                                Color.White.copy(alpha = specularAlpha * 0.45f)
+                            ),
+                            start = Offset.Zero,
+                            end = Offset(size.width, size.height)
+                        )
+                    )
+                }
+            }
             .border(width = 1.dp, brush = borderBrush, shape = shape),
         content = content
     )
@@ -163,8 +205,11 @@ fun LiquidGlassIconButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.92f else 1f,
-        animationSpec = tween(durationMillis = 120),
+        targetValue = if (pressed && enabled) 0.88f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
         label = "iconScale"
     )
 
@@ -180,7 +225,8 @@ fun LiquidGlassIconButton(
             ),
         shape = CircleShape,
         elevation = 8.dp,
-        isIncognito = isIncognito
+        isIncognito = isIncognito,
+        pressed = pressed && enabled
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
