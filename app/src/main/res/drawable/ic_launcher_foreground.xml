@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist sail/compass-inspired Vela emblem -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,24 L74,72 Q54,64 34,72 Z" />
+    <path
+        android:fillColor="#93C5FD"
+        android:pathData="M30,78 Q54,70 78,78 Q54,84 30,78 Z" />
+</vector>
