@@ -2,6 +2,7 @@ package com.vela.browser.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -49,8 +50,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,15 +93,12 @@ fun FloatingBottomBar(
         visible = visible,
         enter = slideInVertically(
             initialOffsetY = { it },
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessMediumLow
-            )
-        ) + fadeIn(tween(220)),
+            animationSpec = tween(200, easing = FastOutSlowInEasing)
+        ) + fadeIn(tween(180)),
         exit = slideOutVertically(
             targetOffsetY = { it },
-            animationSpec = tween(190)
-        ) + fadeOut(tween(150)),
+            animationSpec = tween(170, easing = FastOutSlowInEasing)
+        ) + fadeOut(tween(140)),
         modifier = modifier
     ) {
         Row(
@@ -129,7 +127,10 @@ fun FloatingBottomBar(
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp)
-                    .scale(pillScale)
+                    .graphicsLayer {
+                        scaleX = pillScale
+                        scaleY = pillScale
+                    }
                     .clickable(
                         interactionSource = pillInteraction,
                         indication = null,

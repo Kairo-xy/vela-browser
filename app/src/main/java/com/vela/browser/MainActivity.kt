@@ -269,8 +269,7 @@ class MainActivity : ComponentActivity() {
                     AnimatedContent(
                         targetState = activeTab.isHome,
                         transitionSpec = {
-                            (fadeIn(tween(220)) + scaleIn(initialScale = 0.985f, animationSpec = tween(220))) togetherWith
-                                fadeOut(tween(180))
+                            fadeIn(tween(150)) togetherWith fadeOut(tween(120))
                         },
                         label = "homeWebTransition"
                     ) { isHome ->
@@ -520,7 +519,7 @@ class MainActivity : ComponentActivity() {
                                 viewModel.clearHistory()
                                 CookieManager.getInstance().removeAllCookies(null)
                                 WebStorage.getInstance().deleteAllData()
-                                WebView(context).clearCache(true)
+                                webViewManager.clearCache()
                                 Toast.makeText(context, "Browsing data cleared", Toast.LENGTH_SHORT).show()
                             }
                         )

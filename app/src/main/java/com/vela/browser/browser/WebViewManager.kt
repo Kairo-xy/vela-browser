@@ -47,8 +47,10 @@ class WebViewManager(
     private val onScrollDirection: (scrollingDown: Boolean) -> Unit
 ) {
     private val webViews = mutableMapOf<String, WebView>()
+    private val lastProgressMap = mutableMapOf<String, Int>()
     private var currentSettings = BrowserSettings()
     private var currentIsDark = false
+    private var settingsInitialized = false
 
     fun getOrCreateWebView(tabId: String, isIncognito: Boolean): WebView {
         webViews[tabId]?.let { return it }
@@ -60,12 +62,21 @@ class WebViewManager(
     fun getWebView(tabId: String): WebView? = webViews[tabId]
 
     fun applySettings(settings: BrowserSettings, isDark: Boolean) {
+        if (settingsInitialized && settings == currentSettings && isDark == currentIsDark) {
+            return
+        }
+        settingsInitialized = true
         currentSettings = settings
         currentIsDark = isDark
         webViews.values.forEach { configureWebSettings(it, settings, isDark) }
     }
 
+    fun clearCache() {
+        webViews.values.firstOrNull()?.clearCache(true)
+    }
+
     fun disposeWebView(tabId: String) {
+        lastProgressMap.remove(tabId)
         val wv = webViews.remove(tabId) ?: return
         (wv.parent as? ViewGroup)?.removeView(wv)
         wv.stopLoading()
@@ -131,7 +142,7 @@ class WebViewManager(
                             return WebResourceResponse(
                                 "text/plain",
                                 "utf-8",
-                                ByteArrayInputStream(ByteArray(0))
+                                ByteArrayInputStream(EMPTY_BYTES)
                             )
                         }
                     }
@@ -174,16 +185,20 @@ class WebViewManager(
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
                     super.onProgressChanged(view, newProgress)
-                    onTabUpdated(
-                        tabId,
-                        null,
-                        null,
-                        newProgress < 100,
-                        newProgress,
-                        view?.canGoBack() ?: false,
-                        view?.canGoForward() ?: false,
-                        null
-                    )
+                    val prev = lastProgressMap[tabId] ?: -1
+                    if (newProgress == 100 || prev == -1 || kotlin.math.abs(newProgress - prev) >= 5) {
+                        lastProgressMap[tabId] = newProgress
+                        onTabUpdated(
+                            tabId,
+                            null,
+                            null,
+                            newProgress < 100,
+                            newProgress,
+                            view?.canGoBack() ?: false,
+                            view?.canGoForward() ?: false,
+                            null
+                        )
+                    }
                 }
 
                 override fun onReceivedTitle(view: WebView?, title: String?) {
@@ -273,6 +288,7 @@ class WebViewManager(
     }
 
     companion object {
+        private val EMPTY_BYTES = ByteArray(0)
         private const val DESKTOP_USER_AGENT =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
     }
