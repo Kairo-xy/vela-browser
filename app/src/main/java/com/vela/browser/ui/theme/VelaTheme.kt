@@ -12,11 +12,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.vela.browser.model.AccentPreset
+import com.vela.browser.model.BrowserSettings
 import com.vela.browser.model.SurfaceStyle
 import com.vela.browser.model.ThemeMode
 
 data class VelaColors(
     val isDark: Boolean,
+    val isAmoled: Boolean,
     val background: Color,
     val surface: Color,
     val surfaceElevated: Color,
@@ -28,56 +31,37 @@ data class VelaColors(
     val incognitoAccent: Color
 )
 
-private val LightVelaColors = VelaColors(
+private fun lightColors(accent: Color) = VelaColors(
     isDark = false,
+    isAmoled = false,
     background = Color(0xFFF8FAFC),
     surface = Color(0xFFFFFFFF),
     surfaceElevated = Color(0xFFF1F5F9),
     textPrimary = Color(0xFF0F172A),
     textSecondary = Color(0xFF64748B),
-    accent = Color(0xFF2563EB),
-    accentSoft = Color(0xFFDBEAFE),
+    accent = accent,
+    accentSoft = accent.copy(alpha = 0.14f),
     divider = Color(0x140F172A),
     incognitoAccent = Color(0xFF6366F1)
 )
 
-private val DarkVelaColors = VelaColors(
+private fun darkColors(accent: Color, amoled: Boolean) = VelaColors(
     isDark = true,
-    background = Color(0xFF0B0F17),
-    surface = Color(0xFF151B26),
-    surfaceElevated = Color(0xFF1E2636),
+    isAmoled = amoled,
+    background = if (amoled) Color(0xFF000000) else Color(0xFF0B0F17),
+    surface = if (amoled) Color(0xFF0B0D12) else Color(0xFF151B26),
+    surfaceElevated = if (amoled) Color(0xFF141821) else Color(0xFF1E2636),
     textPrimary = Color(0xFFF1F5F9),
     textSecondary = Color(0xFF94A3B8),
-    accent = Color(0xFF60A5FA),
-    accentSoft = Color(0xFF1E3A5F),
+    accent = accent,
+    accentSoft = accent.copy(alpha = 0.18f),
     divider = Color(0x1FFFFFFF),
     incognitoAccent = Color(0xFF818CF8)
 )
 
-val LocalVelaColors = staticCompositionLocalOf { LightVelaColors }
+val LocalVelaColors = staticCompositionLocalOf { lightColors(Color(0xFF2563EB)) }
 val LocalSurfaceStyle = staticCompositionLocalOf { SurfaceStyle.LIQUID_GLASS }
-
-private val LightColorScheme = lightColorScheme(
-    primary = LightVelaColors.accent,
-    onPrimary = Color.White,
-    background = LightVelaColors.background,
-    onBackground = LightVelaColors.textPrimary,
-    surface = LightVelaColors.surface,
-    onSurface = LightVelaColors.textPrimary,
-    surfaceVariant = LightVelaColors.surfaceElevated,
-    onSurfaceVariant = LightVelaColors.textSecondary
-)
-
-private val DarkColorScheme = darkColorScheme(
-    primary = DarkVelaColors.accent,
-    onPrimary = Color(0xFF081426),
-    background = DarkVelaColors.background,
-    onBackground = DarkVelaColors.textPrimary,
-    surface = DarkVelaColors.surface,
-    onSurface = DarkVelaColors.textPrimary,
-    surfaceVariant = DarkVelaColors.surfaceElevated,
-    onSurfaceVariant = DarkVelaColors.textSecondary
-)
+val LocalAppearanceSettings = staticCompositionLocalOf { BrowserSettings() }
 
 private val VelaTypography = Typography(
     displaySmall = TextStyle(
@@ -110,23 +94,54 @@ private val VelaTypography = Typography(
 
 @Composable
 fun VelaTheme(
-    themeMode: ThemeMode,
-    surfaceStyle: SurfaceStyle,
+    settings: BrowserSettings,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
-    val isDark = when (themeMode) {
+    val isDark = when (settings.themeMode) {
         ThemeMode.SYSTEM -> systemDark
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
 
-    val velaColors = if (isDark) DarkVelaColors else LightVelaColors
-    val materialColors = if (isDark) DarkColorScheme else LightColorScheme
+    val accentColor = Color(
+        if (isDark) settings.accentPreset.darkColorHex else settings.accentPreset.lightColorHex
+    )
+
+    val velaColors = if (isDark) {
+        darkColors(accentColor, settings.amoledDark)
+    } else {
+        lightColors(accentColor)
+    }
+
+    val materialColors = if (isDark) {
+        darkColorScheme(
+            primary = velaColors.accent,
+            onPrimary = if (settings.accentPreset == AccentPreset.MONOCHROME) Color(0xFF0F172A) else Color(0xFF081426),
+            background = velaColors.background,
+            onBackground = velaColors.textPrimary,
+            surface = velaColors.surface,
+            onSurface = velaColors.textPrimary,
+            surfaceVariant = velaColors.surfaceElevated,
+            onSurfaceVariant = velaColors.textSecondary
+        )
+    } else {
+        lightColorScheme(
+            primary = velaColors.accent,
+            onPrimary = Color.White,
+            background = velaColors.background,
+            onBackground = velaColors.textPrimary,
+            surface = velaColors.surface,
+            onSurface = velaColors.textPrimary,
+            surfaceVariant = velaColors.surfaceElevated,
+            onSurfaceVariant = velaColors.textSecondary
+        )
+    }
 
     CompositionLocalProvider(
         LocalVelaColors provides velaColors,
-        LocalSurfaceStyle provides surfaceStyle
+        LocalSurfaceStyle provides settings.surfaceStyle,
+        LocalAppearanceSettings provides settings
     ) {
         MaterialTheme(
             colorScheme = materialColors,

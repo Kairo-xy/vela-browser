@@ -4,14 +4,17 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.webkit.CookieManager
 import androidx.lifecycle.AndroidViewModel
 import com.vela.browser.VelaApp
 import com.vela.browser.browser.UrlUtils
+import com.vela.browser.model.AccentPreset
 import com.vela.browser.model.AppIcon
 import com.vela.browser.model.BrowserSettings
 import com.vela.browser.model.BrowserTab
 import com.vela.browser.model.DownloadEntry
 import com.vela.browser.model.FavoriteItem
+import com.vela.browser.model.GlassPreset
 import com.vela.browser.model.HistoryItem
 import com.vela.browser.model.SearchEngine
 import com.vela.browser.model.SurfaceStyle
@@ -40,6 +43,9 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
 
     private val _tabs = MutableStateFlow<List<BrowserTab>>(emptyList())
     val tabs: StateFlow<List<BrowserTab>> = _tabs.asStateFlow()
+
+    private val _recentlyClosedTabs = MutableStateFlow<List<BrowserTab>>(emptyList())
+    val recentlyClosedTabs: StateFlow<List<BrowserTab>> = _recentlyClosedTabs.asStateFlow()
 
     private val _activeTabId = MutableStateFlow("")
     val activeTabId: StateFlow<String> = _activeTabId.asStateFlow()
@@ -103,8 +109,16 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         val index = current.indexOfFirst { it.id == tabId }
         if (index == -1) return
 
+        val closing = current[index]
+        if (!closing.isIncognito && !closing.isHome && closing.url.isNotBlank()) {
+            _recentlyClosedTabs.update { (listOf(closing) + it).take(10) }
+        }
+
         onWebViewDispose(tabId)
         val remaining = current.filterNot { it.id == tabId }
+        if (closing.isIncognito && remaining.none { it.isIncognito }) {
+            CookieManager.getInstance().flush()
+        }
         if (remaining.isEmpty()) {
             val fresh = BrowserTab()
             _tabs.value = listOf(fresh)
@@ -118,6 +132,65 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         }
         _isToolbarVisible.value = true
         persistTabs()
+    }
+
+    fun closeOtherTabs(keepTabId: String, onWebViewDispose: (String) -> Unit) {
+        val current = _tabs.value
+        val toClose = current.filter { it.id != keepTabId && !it.isPinned }
+        toClose.forEach { tab ->
+            if (!tab.isIncognito && !tab.isHome && tab.url.isNotBlank()) {
+                _recentlyClosedTabs.update { (listOf(tab) + it).take(10) }
+            }
+            onWebViewDispose(tab.id)
+        }
+        _tabs.value = current.filter { it.id == keepTabId || it.isPinned }
+        _activeTabId.value = keepTabId
+        persistTabs()
+    }
+
+    fun togglePinTab(tabId: String) {
+        _tabs.update { list ->
+            val updated = list.map { if (it.id == tabId) it.copy(isPinned = !it.isPinned) else it }
+            updated.sortedByDescending { it.isPinned }
+        }
+    }
+
+    fun duplicateTab(tabId: String) {
+        val source = _tabs.value.firstOrNull { it.id == tabId } ?: return
+        val copy = source.copy(
+            id = UUID.randomUUID().toString(),
+            isPinned = false,
+            isLoading = false,
+            progress = 0,
+            canGoBack = false,
+            canGoForward = false
+        )
+        _tabs.update { it + copy }
+        _activeTabId.value = copy.id
+        persistTabs()
+    }
+
+    fun reopenLastClosedTab() {
+        val closed = _recentlyClosedTabs.value.firstOrNull() ?: return
+        _recentlyClosedTabs.update { it.drop(1) }
+        val restored = closed.copy(
+            id = UUID.randomUUID().toString(),
+            isLoading = false,
+            progress = 0
+        )
+        _tabs.update { it + restored }
+        _activeTabId.value = restored.id
+        persistTabs()
+    }
+
+    fun switchTabByDelta(delta: Int) {
+        val current = _tabs.value
+        if (current.size <= 1) return
+        val idx = current.indexOfFirst { it.id == _activeTabId.value }
+        if (idx == -1) return
+        val targetIdx = (idx + delta).mod(current.size)
+        _activeTabId.value = current[targetIdx].id
+        _isToolbarVisible.value = true
     }
 
     fun closeAllTabs(onWebViewDispose: (String) -> Unit) {
@@ -325,7 +398,51 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         _isToolbarVisible.value = visible
     }
 
-    fun updateSurfaceStyle(style: SurfaceStyle) = updateSettings { it.copy(surfaceStyle = style) }
+    fun updateSurfaceStyle(style: SurfaceStyle) = updateSettings {
+        it.copy(surfaceStyle = style, glassPreset = GlassPreset.CUSTOM)
+    }
+
+    fun applyGlassPreset(preset: GlassPreset) = updateSettings {
+        it.copy(
+            glassPreset = preset,
+            surfaceStyle = preset.surfaceStyle,
+            glassOpacity = preset.glassOpacity,
+            borderOpacity = preset.borderOpacity,
+            borderWidthDp = preset.borderWidthDp,
+            shadowIntensity = preset.shadowIntensity,
+            amoledDark = preset.amoledDark
+        )
+    }
+
+    fun updateGlassOpacity(value: Float) = updateSettings {
+        it.copy(glassOpacity = value.coerceIn(0.35f, 1.0f), glassPreset = GlassPreset.CUSTOM)
+    }
+
+    fun updateBorderOpacity(value: Float) = updateSettings {
+        it.copy(borderOpacity = value.coerceIn(0.0f, 1.0f), glassPreset = GlassPreset.CUSTOM)
+    }
+
+    fun updateBorderWidth(value: Float) = updateSettings {
+        it.copy(borderWidthDp = value.coerceIn(0.5f, 2.0f), glassPreset = GlassPreset.CUSTOM)
+    }
+
+    fun updateShadowIntensity(value: Float) = updateSettings {
+        it.copy(shadowIntensity = value.coerceIn(0.0f, 1.0f), glassPreset = GlassPreset.CUSTOM)
+    }
+
+    fun updateAccentPreset(preset: AccentPreset) = updateSettings { it.copy(accentPreset = preset) }
+    fun updateAmoledDark(enabled: Boolean) = updateSettings { it.copy(amoledDark = enabled) }
+    fun updateToolbarFloating(floating: Boolean) = updateSettings { it.copy(toolbarFloating = floating) }
+    fun updateToolbarCornerRadius(radius: Float) = updateSettings {
+        it.copy(toolbarCornerRadiusDp = radius.coerceIn(10f, 28f))
+    }
+    fun updateShowBackButton(show: Boolean) = updateSettings { it.copy(showBackButton = show) }
+    fun updateShowTabsButton(show: Boolean) = updateSettings { it.copy(showTabsButton = show) }
+    fun updateHomeColumns(columns: Int) = updateSettings { it.copy(homeColumns = columns.coerceIn(2, 3)) }
+    fun updateShowFavoritesOnHome(show: Boolean) = updateSettings { it.copy(showFavoritesOnHome = show) }
+    fun updateAmbientWavesEnabled(enabled: Boolean) = updateSettings { it.copy(ambientWavesEnabled = enabled) }
+    fun updateReducedMotion(enabled: Boolean) = updateSettings { it.copy(reducedMotion = enabled) }
+    fun updateSwipePillToSwitchTabs(enabled: Boolean) = updateSettings { it.copy(swipePillToSwitchTabs = enabled) }
     fun updateAppIcon(icon: AppIcon) {
         val app = getApplication<VelaApp>()
         val pm = app.packageManager

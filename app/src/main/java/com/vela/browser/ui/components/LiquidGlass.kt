@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vela.browser.browser.UrlUtils
 import com.vela.browser.model.SurfaceStyle
+import com.vela.browser.ui.theme.LocalAppearanceSettings
 import com.vela.browser.ui.theme.LocalSurfaceStyle
 import com.vela.browser.ui.theme.LocalVelaColors
 import kotlin.math.abs
@@ -63,47 +64,58 @@ fun LiquidGlassSurface(
 ) {
     val colors = LocalVelaColors.current
     val surfaceStyle = LocalSurfaceStyle.current
+    val appearance = LocalAppearanceSettings.current
 
-    val fillBrush = remember(surfaceStyle, colors.isDark, isIncognito) {
+    val glassAlpha = appearance.glassOpacity.coerceIn(0.35f, 1.0f)
+    val borderAlpha = appearance.borderOpacity.coerceIn(0.0f, 1.0f)
+    val effectiveElevation = (elevation.value * (0.3f + appearance.shadowIntensity * 0.9f)).dp
+
+    val fillBrush = remember(surfaceStyle, colors.isDark, colors.isAmoled, isIncognito, glassAlpha) {
         when (surfaceStyle) {
             SurfaceStyle.LIQUID_GLASS -> {
                 if (isIncognito) {
                     Brush.linearGradient(
                         colorStops = arrayOf(
-                            0.0f to Color(0xDC2A3048),
-                            0.45f to Color(0xBD1B2033),
-                            1.0f to Color(0xCC141826)
+                            0.0f to Color(0xFF2A3048).copy(alpha = (glassAlpha + 0.08f).coerceAtMost(0.95f)),
+                            0.45f to Color(0xFF1B2033).copy(alpha = glassAlpha),
+                            1.0f to Color(0xFF141826).copy(alpha = (glassAlpha + 0.04f).coerceAtMost(0.95f))
                         )
                     )
                 } else if (colors.isDark) {
+                    val top = if (colors.isAmoled) Color(0xFF181C26) else Color(0xFF2A3549)
+                    val mid = if (colors.isAmoled) Color(0xFF0E1118) else Color(0xFF1A2232)
+                    val bot = if (colors.isAmoled) Color(0xFF090B10) else Color(0xFF141B28)
                     Brush.linearGradient(
                         colorStops = arrayOf(
-                            0.0f to Color(0xD42A3549),
-                            0.45f to Color(0xB21A2232),
-                            1.0f to Color(0xC4141B28)
+                            0.0f to top.copy(alpha = (glassAlpha + 0.08f).coerceAtMost(0.96f)),
+                            0.45f to mid.copy(alpha = glassAlpha),
+                            1.0f to bot.copy(alpha = (glassAlpha + 0.04f).coerceAtMost(0.96f))
                         )
                     )
                 } else {
                     Brush.linearGradient(
                         colorStops = arrayOf(
-                            0.0f to Color(0xE8FFFFFF),
-                            0.5f to Color(0xBDF4F8FC),
-                            1.0f to Color(0xD4E9F0F8)
+                            0.0f to Color.White.copy(alpha = (glassAlpha + 0.12f).coerceAtMost(0.98f)),
+                            0.5f to Color(0xFFF4F8FC).copy(alpha = glassAlpha),
+                            1.0f to Color(0xFFE9F0F8).copy(alpha = (glassAlpha + 0.06f).coerceAtMost(0.96f))
                         )
                     )
                 }
             }
             SurfaceStyle.FROSTED -> {
+                val frostedAlpha = (glassAlpha + 0.12f).coerceIn(0.65f, 0.96f)
                 val base = when {
-                    isIncognito -> Color(0xEB1D2130)
-                    colors.isDark -> Color(0xEB1C2331)
-                    else -> Color(0xECFFFFFF)
+                    isIncognito -> Color(0xFF1D2130).copy(alpha = frostedAlpha)
+                    colors.isAmoled -> Color(0xFF11141C).copy(alpha = frostedAlpha)
+                    colors.isDark -> Color(0xFF1C2331).copy(alpha = frostedAlpha)
+                    else -> Color.White.copy(alpha = frostedAlpha)
                 }
                 Brush.verticalGradient(listOf(base, base))
             }
             SurfaceStyle.SOLID -> {
                 val base = when {
                     isIncognito -> Color(0xFF1A1E2B)
+                    colors.isAmoled -> Color(0xFF0D1017)
                     colors.isDark -> Color(0xFF1A202C)
                     else -> Color(0xFFFFFFFF)
                 }
@@ -112,54 +124,63 @@ fun LiquidGlassSurface(
         }
     }
 
-    val borderBrush = remember(surfaceStyle, colors.isDark, isIncognito, pressed) {
+    val borderBrush = remember(surfaceStyle, colors.isDark, isIncognito, pressed, borderAlpha) {
+        val boost = if (pressed) 1.35f else 1.0f
         when (surfaceStyle) {
             SurfaceStyle.LIQUID_GLASS -> {
                 if (colors.isDark || isIncognito) {
                     Brush.linearGradient(
                         colorStops = arrayOf(
-                            0.0f to Color.White.copy(alpha = if (pressed) 0.45f else 0.30f),
-                            0.45f to Color.White.copy(alpha = 0.08f),
-                            1.0f to Color.White.copy(alpha = 0.16f)
+                            0.0f to Color.White.copy(alpha = (borderAlpha * boost).coerceAtMost(0.85f)),
+                            0.45f to Color.White.copy(alpha = (borderAlpha * 0.25f).coerceAtMost(0.35f)),
+                            1.0f to Color.White.copy(alpha = (borderAlpha * 0.55f).coerceAtMost(0.65f))
                         )
                     )
                 } else {
                     Brush.linearGradient(
                         colorStops = arrayOf(
-                            0.0f to Color.White.copy(alpha = 0.96f),
-                            0.5f to Color(0x4094A3B8),
-                            1.0f to Color.White.copy(alpha = 0.70f)
+                            0.0f to Color.White.copy(alpha = (0.7f + borderAlpha * 0.3f).coerceAtMost(0.98f)),
+                            0.5f to Color(0xFF94A3B8).copy(alpha = (borderAlpha * 0.7f).coerceAtMost(0.45f)),
+                            1.0f to Color.White.copy(alpha = (0.45f + borderAlpha * 0.4f).coerceAtMost(0.90f))
                         )
                     )
                 }
             }
             SurfaceStyle.FROSTED -> {
-                val stroke = if (colors.isDark || isIncognito) Color.White.copy(alpha = 0.14f) else Color(0x2694A3B8)
+                val stroke = if (colors.isDark || isIncognito) {
+                    Color.White.copy(alpha = (borderAlpha * 0.45f).coerceAtMost(0.4f))
+                } else {
+                    Color(0xFF94A3B8).copy(alpha = (borderAlpha * 0.45f).coerceAtMost(0.35f))
+                }
                 Brush.verticalGradient(listOf(stroke, stroke))
             }
             SurfaceStyle.SOLID -> {
-                val stroke = if (colors.isDark || isIncognito) Color.White.copy(alpha = 0.08f) else Color(0x1A0F172A)
+                val stroke = if (colors.isDark || isIncognito) {
+                    Color.White.copy(alpha = (borderAlpha * 0.28f).coerceAtMost(0.25f))
+                } else {
+                    Color(0xFF0F172A).copy(alpha = (borderAlpha * 0.25f).coerceAtMost(0.20f))
+                }
                 Brush.verticalGradient(listOf(stroke, stroke))
             }
         }
     }
 
     val shadowColor = if (colors.isDark || isIncognito) {
-        Color.Black.copy(alpha = 0.42f)
+        Color.Black.copy(alpha = (0.25f + appearance.shadowIntensity * 0.35f).coerceAtMost(0.65f))
     } else {
-        Color(0x1E0F172A)
+        Color(0xFF0F172A).copy(alpha = (0.06f + appearance.shadowIntensity * 0.14f).coerceAtMost(0.25f))
     }
 
     val specularAlpha by animateFloatAsState(
         targetValue = if (pressed) 0.22f else 0.10f,
-        animationSpec = tween(durationMillis = 140),
+        animationSpec = tween(durationMillis = if (appearance.reducedMotion) 0 else 140),
         label = "specularAlpha"
     )
 
     Box(
         modifier = modifier
             .shadow(
-                elevation = elevation,
+                elevation = effectiveElevation,
                 shape = shape,
                 ambientColor = shadowColor,
                 spotColor = shadowColor
@@ -183,7 +204,7 @@ fun LiquidGlassSurface(
                     }
                 }
             }
-            .border(width = 1.dp, brush = borderBrush, shape = shape),
+            .border(width = appearance.borderWidthDp.dp, brush = borderBrush, shape = shape),
         content = content
     )
 }
@@ -240,16 +261,21 @@ fun LayeredWaveBackground(
     isIncognito: Boolean = false
 ) {
     val colors = LocalVelaColors.current
+    val appearance = LocalAppearanceSettings.current
     val context = LocalContext.current
-    val animatorsEnabled = remember(context) {
-        try {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            ) > 0f
-        } catch (_: Exception) {
-            true
+    val animatorsEnabled = remember(context, appearance.reducedMotion, appearance.ambientWavesEnabled) {
+        if (appearance.reducedMotion || !appearance.ambientWavesEnabled) {
+            false
+        } else {
+            try {
+                Settings.Global.getFloat(
+                    context.contentResolver,
+                    Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1f
+                ) > 0f
+            } catch (_: Exception) {
+                true
+            }
         }
     }
 

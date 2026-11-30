@@ -17,8 +17,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -46,7 +48,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vela.browser.browser.UrlUtils
 import com.vela.browser.model.BrowserTab
+import com.vela.browser.ui.theme.LocalAppearanceSettings
 import com.vela.browser.ui.theme.LocalVelaColors
 
 @Composable
@@ -70,9 +75,11 @@ fun FloatingBottomBar(
     onRefreshOrStop: () -> Unit,
     onTabsClick: () -> Unit,
     onMenuClick: () -> Unit,
+    onSwipeTab: (delta: Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalVelaColors.current
+    val appearance = LocalAppearanceSettings.current
     val isIncognito = activeTab.isIncognito
     val iconTint = if (isIncognito) Color.White else colors.textPrimary
     val mutedTint = if (isIncognito) Color(0xFF94A3B8) else colors.textSecondary
@@ -81,46 +88,60 @@ fun FloatingBottomBar(
     val pillInteraction = remember { MutableInteractionSource() }
     val pillPressed by pillInteraction.collectIsPressedAsState()
     val pillScale by animateFloatAsState(
-        targetValue = if (pillPressed) 0.96f else 1f,
+        targetValue = if (pillPressed && !appearance.reducedMotion) 0.96f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "pillScale"
     )
+    var dragAccum by remember { mutableFloatStateOf(0f) }
+    val pillShape = RoundedCornerShape(appearance.toolbarCornerRadiusDp.dp)
 
     AnimatedVisibility(
         visible = visible,
         enter = slideInVertically(
             initialOffsetY = { it },
-            animationSpec = tween(200, easing = FastOutSlowInEasing)
-        ) + fadeIn(tween(180)),
+            animationSpec = tween(if (appearance.reducedMotion) 0 else 200, easing = FastOutSlowInEasing)
+        ) + fadeIn(tween(if (appearance.reducedMotion) 0 else 180)),
         exit = slideOutVertically(
             targetOffsetY = { it },
-            animationSpec = tween(170, easing = FastOutSlowInEasing)
-        ) + fadeOut(tween(140)),
+            animationSpec = tween(if (appearance.reducedMotion) 0 else 170, easing = FastOutSlowInEasing)
+        ) + fadeOut(tween(if (appearance.reducedMotion) 0 else 140)),
         modifier = modifier
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(
+                    if (!appearance.toolbarFloating) {
+                        Modifier.background(colors.surface.copy(alpha = 0.94f))
+                    } else {
+                        Modifier
+                    }
+                )
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(
+                    horizontal = if (appearance.toolbarFloating) 16.dp else 12.dp,
+                    vertical = if (appearance.toolbarFloating) 12.dp else 8.dp
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            LiquidGlassIconButton(
-                onClick = onBack,
-                enabled = backEnabled,
-                size = 46.dp,
-                isIncognito = isIncognito
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    contentDescription = "Back",
-                    tint = if (backEnabled) iconTint else mutedTint.copy(alpha = 0.4f),
-                    modifier = Modifier.size(24.dp)
-                )
+            if (appearance.showBackButton) {
+                LiquidGlassIconButton(
+                    onClick = onBack,
+                    enabled = backEnabled,
+                    size = 46.dp,
+                    isIncognito = isIncognito
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                        contentDescription = "Back",
+                        tint = if (backEnabled) iconTint else mutedTint.copy(alpha = 0.4f),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
 
             LiquidGlassSurface(
@@ -131,13 +152,30 @@ fun FloatingBottomBar(
                         scaleX = pillScale
                         scaleY = pillScale
                     }
+                    .then(
+                        if (appearance.swipePillToSwitchTabs && tabCount > 1) {
+                            Modifier.pointerInput(tabCount) {
+                                detectHorizontalDragGestures(
+                                    onDragStart = { dragAccum = 0f },
+                                    onHorizontalDrag = { _, dragAmount -> dragAccum += dragAmount },
+                                    onDragEnd = {
+                                        if (dragAccum > 72f) onSwipeTab(-1)
+                                        else if (dragAccum < -72f) onSwipeTab(1)
+                                        dragAccum = 0f
+                                    }
+                                )
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
                     .clickable(
                         interactionSource = pillInteraction,
                         indication = null,
                         onClick = onAddressClick
                     ),
-                shape = CircleShape,
-                elevation = 10.dp,
+                shape = pillShape,
+                elevation = if (appearance.toolbarFloating) 10.dp else 2.dp,
                 isIncognito = isIncognito,
                 pressed = pillPressed
             ) {
@@ -226,28 +264,30 @@ fun FloatingBottomBar(
                 }
             }
 
-            LiquidGlassIconButton(
-                onClick = onTabsClick,
-                size = 46.dp,
-                isIncognito = isIncognito
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(21.dp)
-                        .border(
-                            width = 1.6.dp,
-                            color = iconTint,
-                            shape = RoundedCornerShape(6.dp)
-                        ),
-                    contentAlignment = Alignment.Center
+            if (appearance.showTabsButton) {
+                LiquidGlassIconButton(
+                    onClick = onTabsClick,
+                    size = 46.dp,
+                    isIncognito = isIncognito
                 ) {
-                    Text(
-                        text = if (tabCount > 99) "∞" else tabCount.toString(),
-                        color = iconTint,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 10.5.sp
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(21.dp)
+                            .border(
+                                width = 1.6.dp,
+                                color = iconTint,
+                                shape = RoundedCornerShape(6.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (tabCount > 99) "∞" else tabCount.toString(),
+                            color = iconTint,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 10.5.sp
+                        )
+                    }
                 }
             }
 

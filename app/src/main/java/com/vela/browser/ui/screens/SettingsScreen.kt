@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tab
@@ -77,6 +78,7 @@ fun SettingsScreen(
     settings: BrowserSettings,
     blockedCount: Int,
     onBack: () -> Unit,
+    onOpenAppearanceStudio: () -> Unit,
     onSurfaceStyleChange: (SurfaceStyle) -> Unit,
     onAppIconChange: (AppIcon) -> Unit,
     onSearchEngineChange: (SearchEngine) -> Unit,
@@ -130,6 +132,21 @@ fun SettingsScreen(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
+                item {
+                    LiquidGlassSurface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        elevation = 4.dp
+                    ) {
+                        SettingsNavRow(
+                            icon = Icons.Rounded.Palette,
+                            title = "Appearance Studio",
+                            value = settings.glassPreset.label,
+                            onClick = onOpenAppearanceStudio
+                        )
+                    }
+                }
+
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(

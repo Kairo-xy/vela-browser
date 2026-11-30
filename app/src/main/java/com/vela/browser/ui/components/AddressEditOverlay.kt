@@ -108,6 +108,10 @@ fun AddressEditOverlay(
         )
     }
 
+    val copiedUrl = remember(initialUrl) {
+        val clip = clipboard.getText()?.text?.trim().orEmpty()
+        if (clip.isNotBlank() && clip != initialUrl && UrlUtils.isLikelyUrl(clip)) clip else null
+    }
     val query = textState.text.trim()
     val suggestions = remember(query, favorites, history) {
         val favMatches = favorites
@@ -212,6 +216,47 @@ fun AddressEditOverlay(
                                     )
                                 }
                             }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            if (copiedUrl != null && query.isEmpty()) {
+                LiquidGlassSurface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSubmit(copiedUrl) },
+                    shape = RoundedCornerShape(18.dp),
+                    elevation = 8.dp,
+                    isIncognito = isIncognito
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Link you copied",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.accent
+                            )
+                            Text(
+                                text = copiedUrl,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isIncognito) Color.White else colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }

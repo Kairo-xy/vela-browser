@@ -78,6 +78,7 @@ import com.vela.browser.ui.BrowserViewModel
 import com.vela.browser.ui.components.AddressEditOverlay
 import com.vela.browser.ui.components.FloatingBottomBar
 import com.vela.browser.ui.components.LiquidGlassSurface
+import com.vela.browser.ui.screens.AppearanceStudioScreen
 import com.vela.browser.ui.screens.BookmarksSheet
 import com.vela.browser.ui.screens.BrowserMenuSheet
 import com.vela.browser.ui.screens.DownloadsSheet
@@ -180,6 +181,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by viewModel.settings.collectAsState()
             val tabs by viewModel.tabs.collectAsState()
+            val recentlyClosedTabs by viewModel.recentlyClosedTabs.collectAsState()
             val activeTabId by viewModel.activeTabId.collectAsState()
             val favorites by viewModel.favorites.collectAsState()
             val history by viewModel.history.collectAsState()
@@ -198,10 +200,7 @@ class MainActivity : ComponentActivity() {
                 webViewManager.applySettings(settings, isDark)
             }
 
-            VelaTheme(
-                themeMode = settings.themeMode,
-                surfaceStyle = settings.surfaceStyle
-            ) {
+            VelaTheme(settings = settings) {
                 val activeTab = tabs.firstOrNull { it.id == activeTabId } ?: tabs.first()
                 var showAddressOverlay by remember { mutableStateOf(false) }
                 var showTabSwitcher by remember { mutableStateOf(false) }
@@ -210,6 +209,7 @@ class MainActivity : ComponentActivity() {
                 var showHistorySheet by remember { mutableStateOf(false) }
                 var showDownloadsSheet by remember { mutableStateOf(false) }
                 var showSettings by remember { mutableStateOf(false) }
+                var showAppearanceStudio by remember { mutableStateOf(false) }
                 var showFindInPage by remember { mutableStateOf(false) }
                 var findQuery by remember { mutableStateOf("") }
 
@@ -229,6 +229,7 @@ class MainActivity : ComponentActivity() {
                             customViewCallback = null
                         }
                         showAddressOverlay -> showAddressOverlay = false
+                        showAppearanceStudio -> showAppearanceStudio = false
                         showSettings -> showSettings = false
                         showTabSwitcher -> showTabSwitcher = false
                         showFindInPage -> {
@@ -250,6 +251,7 @@ class MainActivity : ComponentActivity() {
                 BackHandler(
                     enabled = customVideoView != null ||
                         showAddressOverlay ||
+                        showAppearanceStudio ||
                         showSettings ||
                         showTabSwitcher ||
                         showFindInPage ||
@@ -365,6 +367,7 @@ class MainActivity : ComponentActivity() {
                         },
                         onTabsClick = { showTabSwitcher = true },
                         onMenuClick = { showMenuSheet = true },
+                        onSwipeTab = { delta -> viewModel.switchTabByDelta(delta) },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
 
@@ -403,10 +406,14 @@ class MainActivity : ComponentActivity() {
                         TabSwitcherOverlay(
                             tabs = tabs,
                             activeTabId = activeTab.id,
+                            recentlyClosedCount = recentlyClosedTabs.size,
                             onSelectTab = { viewModel.selectTab(it) },
                             onCloseTab = { tabId ->
                                 viewModel.closeTab(tabId) { webViewManager.disposeWebView(it) }
                             },
+                            onPinTab = { viewModel.togglePinTab(it) },
+                            onDuplicateTab = { viewModel.duplicateTab(it) },
+                            onReopenClosed = { viewModel.reopenLastClosedTab() },
                             onNewTab = { incognito -> viewModel.createTab(isIncognito = incognito) },
                             onCloseAll = {
                                 viewModel.closeAllTabs { webViewManager.disposeWebView(it) }
@@ -505,6 +512,7 @@ class MainActivity : ComponentActivity() {
                             settings = settings,
                             blockedCount = blockedCount,
                             onBack = { showSettings = false },
+                            onOpenAppearanceStudio = { showAppearanceStudio = true },
                             onSurfaceStyleChange = viewModel::updateSurfaceStyle,
                             onAppIconChange = viewModel::updateAppIcon,
                             onSearchEngineChange = viewModel::updateSearchEngine,
@@ -522,6 +530,42 @@ class MainActivity : ComponentActivity() {
                                 webViewManager.clearCache()
                                 Toast.makeText(context, "Browsing data cleared", Toast.LENGTH_SHORT).show()
                             }
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = showAppearanceStudio,
+                        enter = slideInHorizontally(
+                            initialOffsetX = { it },
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        ) + fadeIn(tween(180)),
+                        exit = slideOutHorizontally(
+                            targetOffsetX = { it },
+                            animationSpec = tween(200)
+                        ) + fadeOut(tween(150))
+                    ) {
+                        AppearanceStudioScreen(
+                            settings = settings,
+                            onBack = { showAppearanceStudio = false },
+                            onApplyPreset = viewModel::applyGlassPreset,
+                            onGlassOpacityChange = viewModel::updateGlassOpacity,
+                            onBorderOpacityChange = viewModel::updateBorderOpacity,
+                            onBorderWidthChange = viewModel::updateBorderWidth,
+                            onShadowIntensityChange = viewModel::updateShadowIntensity,
+                            onAccentPresetChange = viewModel::updateAccentPreset,
+                            onAmoledDarkChange = viewModel::updateAmoledDark,
+                            onToolbarFloatingChange = viewModel::updateToolbarFloating,
+                            onToolbarCornerRadiusChange = viewModel::updateToolbarCornerRadius,
+                            onShowBackButtonChange = viewModel::updateShowBackButton,
+                            onShowTabsButtonChange = viewModel::updateShowTabsButton,
+                            onHomeColumnsChange = viewModel::updateHomeColumns,
+                            onShowFavoritesOnHomeChange = viewModel::updateShowFavoritesOnHome,
+                            onAmbientWavesChange = viewModel::updateAmbientWavesEnabled,
+                            onReducedMotionChange = viewModel::updateReducedMotion,
+                            onSwipePillTabsChange = viewModel::updateSwipePillToSwitchTabs
                         )
                     }
 

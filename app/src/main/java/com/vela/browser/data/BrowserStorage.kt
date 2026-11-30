@@ -2,10 +2,12 @@ package com.vela.browser.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.vela.browser.model.AccentPreset
 import com.vela.browser.model.AppIcon
 import com.vela.browser.model.BrowserSettings
 import com.vela.browser.model.DownloadEntry
 import com.vela.browser.model.FavoriteItem
+import com.vela.browser.model.GlassPreset
 import com.vela.browser.model.HistoryItem
 import com.vela.browser.model.SearchEngine
 import com.vela.browser.model.SurfaceStyle
@@ -20,12 +22,30 @@ class BrowserStorage(context: Context) {
 
     fun loadSettings(): BrowserSettings {
         val surface = enumOrDefault(prefs.getString(KEY_SURFACE_STYLE, null), SurfaceStyle.LIQUID_GLASS)
-        val appIcon = enumOrDefault(prefs.getString(KEY_APP_ICON, null), AppIcon.VELA)
+        val glassPreset = enumOrDefault(prefs.getString(KEY_GLASS_PRESET, null), GlassPreset.CLEAR_GLASS)
+        val accentPreset = enumOrDefault(prefs.getString(KEY_ACCENT_PRESET, null), AccentPreset.OCEAN_BLUE)
+        val appIcon = enumOrDefault(prefs.getString(KEY_APP_ICON, null), AppIcon.SHARK_CAT)
         val engine = enumOrDefault(prefs.getString(KEY_SEARCH_ENGINE, null), SearchEngine.DUCKDUCKGO)
         val ua = enumOrDefault(prefs.getString(KEY_USER_AGENT, null), UserAgentMode.MOBILE)
         val theme = enumOrDefault(prefs.getString(KEY_THEME_MODE, null), ThemeMode.SYSTEM)
         return BrowserSettings(
             surfaceStyle = surface,
+            glassPreset = glassPreset,
+            glassOpacity = prefs.getFloat(KEY_GLASS_OPACITY, 0.78f).coerceIn(0.35f, 1.0f),
+            borderOpacity = prefs.getFloat(KEY_BORDER_OPACITY, 0.35f).coerceIn(0.0f, 1.0f),
+            borderWidthDp = prefs.getFloat(KEY_BORDER_WIDTH, 1.0f).coerceIn(0.5f, 2.0f),
+            shadowIntensity = prefs.getFloat(KEY_SHADOW_INTENSITY, 0.55f).coerceIn(0.0f, 1.0f),
+            accentPreset = accentPreset,
+            amoledDark = prefs.getBoolean(KEY_AMOLED_DARK, false),
+            toolbarFloating = prefs.getBoolean(KEY_TOOLBAR_FLOATING, true),
+            toolbarCornerRadiusDp = prefs.getFloat(KEY_TOOLBAR_CORNER_RADIUS, 24f).coerceIn(10f, 28f),
+            showBackButton = prefs.getBoolean(KEY_SHOW_BACK_BTN, true),
+            showTabsButton = prefs.getBoolean(KEY_SHOW_TABS_BTN, true),
+            homeColumns = prefs.getInt(KEY_HOME_COLUMNS, 2).coerceIn(2, 3),
+            showFavoritesOnHome = prefs.getBoolean(KEY_SHOW_FAVORITES_HOME, true),
+            ambientWavesEnabled = prefs.getBoolean(KEY_AMBIENT_WAVES, true),
+            reducedMotion = prefs.getBoolean(KEY_REDUCED_MOTION, false),
+            swipePillToSwitchTabs = prefs.getBoolean(KEY_SWIPE_PILL_TABS, true),
             appIcon = appIcon,
             searchEngine = engine,
             userAgentMode = ua,
@@ -41,6 +61,22 @@ class BrowserStorage(context: Context) {
     fun saveSettings(settings: BrowserSettings) {
         prefs.edit()
             .putString(KEY_SURFACE_STYLE, settings.surfaceStyle.name)
+            .putString(KEY_GLASS_PRESET, settings.glassPreset.name)
+            .putFloat(KEY_GLASS_OPACITY, settings.glassOpacity)
+            .putFloat(KEY_BORDER_OPACITY, settings.borderOpacity)
+            .putFloat(KEY_BORDER_WIDTH, settings.borderWidthDp)
+            .putFloat(KEY_SHADOW_INTENSITY, settings.shadowIntensity)
+            .putString(KEY_ACCENT_PRESET, settings.accentPreset.name)
+            .putBoolean(KEY_AMOLED_DARK, settings.amoledDark)
+            .putBoolean(KEY_TOOLBAR_FLOATING, settings.toolbarFloating)
+            .putFloat(KEY_TOOLBAR_CORNER_RADIUS, settings.toolbarCornerRadiusDp)
+            .putBoolean(KEY_SHOW_BACK_BTN, settings.showBackButton)
+            .putBoolean(KEY_SHOW_TABS_BTN, settings.showTabsButton)
+            .putInt(KEY_HOME_COLUMNS, settings.homeColumns)
+            .putBoolean(KEY_SHOW_FAVORITES_HOME, settings.showFavoritesOnHome)
+            .putBoolean(KEY_AMBIENT_WAVES, settings.ambientWavesEnabled)
+            .putBoolean(KEY_REDUCED_MOTION, settings.reducedMotion)
+            .putBoolean(KEY_SWIPE_PILL_TABS, settings.swipePillToSwitchTabs)
             .putString(KEY_APP_ICON, settings.appIcon.name)
             .putString(KEY_SEARCH_ENGINE, settings.searchEngine.name)
             .putString(KEY_USER_AGENT, settings.userAgentMode.name)
@@ -199,6 +235,22 @@ class BrowserStorage(context: Context) {
 
     companion object {
         private const val KEY_SURFACE_STYLE = "surface_style"
+        private const val KEY_GLASS_PRESET = "glass_preset"
+        private const val KEY_GLASS_OPACITY = "glass_opacity"
+        private const val KEY_BORDER_OPACITY = "border_opacity"
+        private const val KEY_BORDER_WIDTH = "border_width"
+        private const val KEY_SHADOW_INTENSITY = "shadow_intensity"
+        private const val KEY_ACCENT_PRESET = "accent_preset"
+        private const val KEY_AMOLED_DARK = "amoled_dark"
+        private const val KEY_TOOLBAR_FLOATING = "toolbar_floating"
+        private const val KEY_TOOLBAR_CORNER_RADIUS = "toolbar_corner_radius"
+        private const val KEY_SHOW_BACK_BTN = "show_back_btn"
+        private const val KEY_SHOW_TABS_BTN = "show_tabs_btn"
+        private const val KEY_HOME_COLUMNS = "home_columns"
+        private const val KEY_SHOW_FAVORITES_HOME = "show_favorites_home"
+        private const val KEY_AMBIENT_WAVES = "ambient_waves"
+        private const val KEY_REDUCED_MOTION = "reduced_motion"
+        private const val KEY_SWIPE_PILL_TABS = "swipe_pill_tabs"
         private const val KEY_APP_ICON = "app_icon"
         private const val KEY_SEARCH_ENGINE = "search_engine"
         private const val KEY_USER_AGENT = "user_agent"

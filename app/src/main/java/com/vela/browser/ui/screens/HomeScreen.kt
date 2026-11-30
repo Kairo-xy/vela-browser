@@ -68,6 +68,7 @@ import com.vela.browser.model.FavoriteItem
 import com.vela.browser.ui.components.FaviconBadge
 import com.vela.browser.ui.components.LayeredWaveBackground
 import com.vela.browser.ui.components.LiquidGlassSurface
+import com.vela.browser.ui.theme.LocalAppearanceSettings
 import com.vela.browser.ui.theme.LocalVelaColors
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -84,32 +85,40 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalVelaColors.current
+    val appearance = LocalAppearanceSettings.current
     var isEditingFavorites by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
     var editingTarget by remember { mutableStateOf<FavoriteItem?>(null) }
 
-    val headerProgress = remember { Animatable(0f) }
-    val cardsProgress = remember { Animatable(0f) }
+    val headerProgress = remember { Animatable(if (appearance.reducedMotion) 1f else 0f) }
+    val cardsProgress = remember { Animatable(if (appearance.reducedMotion) 1f else 0f) }
 
-    LaunchedEffect(Unit) {
-        headerProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessLow
+    LaunchedEffect(appearance.reducedMotion) {
+        if (appearance.reducedMotion) {
+            headerProgress.snapTo(1f)
+            cardsProgress.snapTo(1f)
+        } else {
+            headerProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessLow
+                )
             )
-        )
+        }
     }
 
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(70)
-        cardsProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessLow
+    LaunchedEffect(appearance.reducedMotion) {
+        if (!appearance.reducedMotion) {
+            kotlinx.coroutines.delay(50)
+            cardsProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessLow
+                )
             )
-        )
+        }
     }
 
     Box(
@@ -117,10 +126,12 @@ fun HomeScreen(
             .fillMaxSize()
             .background(if (isIncognito) Color(0xFF0E101A) else colors.background)
     ) {
-        LayeredWaveBackground(isIncognito = isIncognito)
+        if (appearance.ambientWavesEnabled) {
+            LayeredWaveBackground(isIncognito = isIncognito)
+        }
 
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 152.dp),
+            columns = GridCells.Fixed(appearance.homeColumns.coerceIn(2, 3)),
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding(),
@@ -215,7 +226,9 @@ fun HomeScreen(
                 }
             }
 
-            if (favorites.isEmpty()) {
+            if (!appearance.showFavoritesOnHome) {
+                // Hidden by user preference in Appearance Studio
+            } else if (favorites.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     val cardInteraction = remember { MutableInteractionSource() }
                     val cardPressed by cardInteraction.collectIsPressedAsState()

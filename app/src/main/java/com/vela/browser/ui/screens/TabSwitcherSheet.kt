@@ -25,9 +25,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,8 +54,12 @@ import com.vela.browser.ui.theme.LocalVelaColors
 fun TabSwitcherOverlay(
     tabs: List<BrowserTab>,
     activeTabId: String,
+    recentlyClosedCount: Int = 0,
     onSelectTab: (String) -> Unit,
     onCloseTab: (String) -> Unit,
+    onPinTab: (String) -> Unit = {},
+    onDuplicateTab: (String) -> Unit = {},
+    onReopenClosed: () -> Unit = {},
     onNewTab: (incognito: Boolean) -> Unit,
     onCloseAll: () -> Unit,
     onDismiss: () -> Unit
@@ -80,8 +88,21 @@ fun TabSwitcherOverlay(
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    if (recentlyClosedCount > 0) {
+                        IconButton(onClick = {
+                            onReopenClosed()
+                            onDismiss()
+                        }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Restore,
+                                contentDescription = "Reopen closed tab",
+                                tint = colors.accent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                     TextButton(onClick = onCloseAll) {
                         Icon(
                             imageVector = Icons.Rounded.DeleteSweep,
@@ -210,7 +231,7 @@ fun TabSwitcherOverlay(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (!tab.isHome && tab.url.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = tab.url,
                                         style = MaterialTheme.typography.labelMedium,
@@ -218,6 +239,34 @@ fun TabSwitcherOverlay(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    IconButton(
+                                        onClick = { onPinTab(tab.id) },
+                                        modifier = Modifier.size(26.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.PushPin,
+                                            contentDescription = if (tab.isPinned) "Unpin" else "Pin",
+                                            tint = if (tab.isPinned) colors.accent else colors.textSecondary.copy(alpha = 0.65f),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onDuplicateTab(tab.id) },
+                                        modifier = Modifier.size(26.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ContentCopy,
+                                            contentDescription = "Duplicate tab",
+                                            tint = colors.textSecondary.copy(alpha = 0.65f),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -10,9 +10,9 @@
         android:name=".VelaApp"
         android:allowBackup="true"
         android:enableOnBackInvokedCallback="true"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_launcher_shark_cat"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@mipmap/ic_launcher_shark_cat"
         android:supportsRtl="true"
         android:theme="@style/Theme.Vela"
         android:usesCleartextTraffic="true">
@@ -34,7 +34,7 @@
 
         <activity-alias
             android:name=".LauncherVela"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round"
@@ -99,7 +99,7 @@
 
         <activity-alias
             android:name=".LauncherSharkCat"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_shark_cat"
             android:roundIcon="@mipmap/ic_launcher_shark_cat"
