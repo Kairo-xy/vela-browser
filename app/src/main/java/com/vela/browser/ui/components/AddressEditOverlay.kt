@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.vela.browser.browser.UrlUtils
 import com.vela.browser.model.FavoriteItem
 import com.vela.browser.model.HistoryItem
+import com.vela.browser.ui.theme.LocalAppearanceSettings
 import com.vela.browser.ui.theme.LocalVelaColors
 
 private data class SuggestionItem(
@@ -81,6 +82,7 @@ fun AddressEditOverlay(
     onDismiss: () -> Unit
 ) {
     val colors = LocalVelaColors.current
+    val appearance = LocalAppearanceSettings.current
     val clipboard = LocalClipboardManager.current
     val focusRequester = remember { FocusRequester() }
     var textState by remember {
@@ -92,20 +94,24 @@ fun AddressEditOverlay(
         )
     }
 
-    val enterAnim = remember { Animatable(0f) }
+    val enterAnim = remember { Animatable(if (appearance.reducedMotion) 1f else 0f) }
 
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
     }
 
-    LaunchedEffect(Unit) {
-        enterAnim.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessMediumLow
+    LaunchedEffect(appearance.reducedMotion) {
+        if (appearance.reducedMotion) {
+            enterAnim.snapTo(1f)
+        } else {
+            enterAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMedium
+                )
             )
-        )
+        }
     }
 
     val copiedUrl = remember(initialUrl) {

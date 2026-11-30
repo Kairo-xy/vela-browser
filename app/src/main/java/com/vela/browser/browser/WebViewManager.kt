@@ -46,20 +46,45 @@ class WebViewManager(
     private val onCustomViewToggle: (view: View?, callback: WebChromeClient.CustomViewCallback?) -> Unit,
     private val onScrollDirection: (scrollingDown: Boolean) -> Unit
 ) {
-    private val webViews = mutableMapOf<String, WebView>()
+    private val webViews = LinkedHashMap<String, WebView>(8, 0.75f, true)
     private val lastProgressMap = mutableMapOf<String, Int>()
+    @Volatile
     private var currentSettings = BrowserSettings()
+    @Volatile
     private var currentIsDark = false
     private var settingsInitialized = false
 
     fun getOrCreateWebView(tabId: String, isIncognito: Boolean): WebView {
-        webViews[tabId]?.let { return it }
+        webViews[tabId]?.let { existing ->
+            existing.onResume()
+            return existing
+        }
+        if (webViews.size >= MAX_LIVE_WEBVIEWS) {
+            val oldestKey = webViews.keys.firstOrNull { it != tabId }
+            if (oldestKey != null) {
+                disposeWebView(oldestKey)
+            }
+        }
         val wv = createWebView(tabId, isIncognito)
         webViews[tabId] = wv
         return wv
     }
 
     fun getWebView(tabId: String): WebView? = webViews[tabId]
+
+    fun onActiveTabChanged(activeTabId: String) {
+        webViews.forEach { (id, wv) ->
+            if (id == activeTabId) wv.onResume() else wv.onPause()
+        }
+    }
+
+    fun onHostPause() {
+        webViews.values.forEach { it.onPause() }
+    }
+
+    fun onHostResume(activeTabId: String) {
+        webViews[activeTabId]?.onResume()
+    }
 
     fun applySettings(settings: BrowserSettings, isDark: Boolean) {
         if (settingsInitialized && settings == currentSettings && isDark == currentIsDark) {
@@ -288,6 +313,7 @@ class WebViewManager(
     }
 
     companion object {
+        private const val MAX_LIVE_WEBVIEWS = 6
         private val EMPTY_BYTES = ByteArray(0)
         private const val DESKTOP_USER_AGENT =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"

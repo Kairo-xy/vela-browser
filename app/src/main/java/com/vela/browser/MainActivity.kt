@@ -12,7 +12,6 @@ import android.webkit.GeolocationPermissions
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebStorage
-import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -71,6 +70,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import com.vela.browser.browser.WebViewManager
 import com.vela.browser.model.ThemeMode
 import com.vela.browser.model.UserAgentMode
@@ -198,6 +198,13 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(settings, isDark) {
                 webViewManager.applySettings(settings, isDark)
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
+            }
+
+            LaunchedEffect(activeTabId) {
+                webViewManager.onActiveTabChanged(activeTabId)
             }
 
             VelaTheme(settings = settings) {
@@ -242,6 +249,7 @@ class MainActivity : ComponentActivity() {
                             if (wv != null && wv.canGoBack()) {
                                 wv.goBack()
                             } else {
+                                webViewManager.disposeWebView(activeTab.id)
                                 viewModel.returnActiveTabToHome()
                             }
                         }
@@ -432,7 +440,10 @@ class MainActivity : ComponentActivity() {
                                 val wv = webViewManager.getWebView(activeTab.id)
                                 if (wv != null && wv.canGoForward()) wv.goForward()
                             },
-                            onGoHome = { viewModel.returnActiveTabToHome() },
+                            onGoHome = {
+                                webViewManager.disposeWebView(activeTab.id)
+                                viewModel.returnActiveTabToHome()
+                            },
                             onToggleFavorite = {
                                 if (activeTab.url.isNotBlank()) {
                                     viewModel.addOrToggleFavorite(activeTab.title, activeTab.url)
@@ -598,6 +609,16 @@ class MainActivity : ComponentActivity() {
             val tab = viewModel.createTab(url = url, select = true)
             webViewManager.getOrCreateWebView(tab.id, tab.isIncognito).loadUrl(tab.url)
         }
+    }
+
+    override fun onPause() {
+        webViewManager.onHostPause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.activeTab?.let { webViewManager.onHostResume(it.id) }
     }
 
     override fun onDestroy() {
