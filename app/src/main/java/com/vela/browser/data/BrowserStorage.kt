@@ -2,6 +2,7 @@ package com.vela.browser.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.vela.browser.model.AppIcon
 import com.vela.browser.model.BrowserSettings
 import com.vela.browser.model.DownloadEntry
 import com.vela.browser.model.FavoriteItem
@@ -19,11 +20,13 @@ class BrowserStorage(context: Context) {
 
     fun loadSettings(): BrowserSettings {
         val surface = enumOrDefault(prefs.getString(KEY_SURFACE_STYLE, null), SurfaceStyle.LIQUID_GLASS)
+        val appIcon = enumOrDefault(prefs.getString(KEY_APP_ICON, null), AppIcon.VELA)
         val engine = enumOrDefault(prefs.getString(KEY_SEARCH_ENGINE, null), SearchEngine.DUCKDUCKGO)
         val ua = enumOrDefault(prefs.getString(KEY_USER_AGENT, null), UserAgentMode.MOBILE)
         val theme = enumOrDefault(prefs.getString(KEY_THEME_MODE, null), ThemeMode.SYSTEM)
         return BrowserSettings(
             surfaceStyle = surface,
+            appIcon = appIcon,
             searchEngine = engine,
             userAgentMode = ua,
             themeMode = theme,
@@ -38,6 +41,7 @@ class BrowserStorage(context: Context) {
     fun saveSettings(settings: BrowserSettings) {
         prefs.edit()
             .putString(KEY_SURFACE_STYLE, settings.surfaceStyle.name)
+            .putString(KEY_APP_ICON, settings.appIcon.name)
             .putString(KEY_SEARCH_ENGINE, settings.searchEngine.name)
             .putString(KEY_USER_AGENT, settings.userAgentMode.name)
             .putString(KEY_THEME_MODE, settings.themeMode.name)
@@ -195,6 +199,7 @@ class BrowserStorage(context: Context) {
 
     companion object {
         private const val KEY_SURFACE_STYLE = "surface_style"
+        private const val KEY_APP_ICON = "app_icon"
         private const val KEY_SEARCH_ENGINE = "search_engine"
         private const val KEY_USER_AGENT = "user_agent"
         private const val KEY_THEME_MODE = "theme_mode"

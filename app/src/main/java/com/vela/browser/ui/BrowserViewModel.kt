@@ -1,10 +1,13 @@
 package com.vela.browser.ui
 
 import android.app.Application
+import android.content.ComponentName
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import androidx.lifecycle.AndroidViewModel
 import com.vela.browser.VelaApp
 import com.vela.browser.browser.UrlUtils
+import com.vela.browser.model.AppIcon
 import com.vela.browser.model.BrowserSettings
 import com.vela.browser.model.BrowserTab
 import com.vela.browser.model.DownloadEntry
@@ -323,6 +326,23 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun updateSurfaceStyle(style: SurfaceStyle) = updateSettings { it.copy(surfaceStyle = style) }
+    fun updateAppIcon(icon: AppIcon) {
+        val app = getApplication<VelaApp>()
+        val pm = app.packageManager
+        AppIcon.entries.forEach { entry ->
+            val state = if (entry == icon) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+            pm.setComponentEnabledSetting(
+                ComponentName(app, entry.aliasClassName),
+                state,
+                PackageManager.DONT_KILL_APP
+            )
+        }
+        updateSettings { it.copy(appIcon = icon) }
+    }
     fun updateSearchEngine(engine: SearchEngine) = updateSettings { it.copy(searchEngine = engine) }
     fun updateUserAgentMode(mode: UserAgentMode) = updateSettings { it.copy(userAgentMode = mode) }
     fun updateThemeMode(mode: ThemeMode) = updateSettings { it.copy(themeMode = mode) }

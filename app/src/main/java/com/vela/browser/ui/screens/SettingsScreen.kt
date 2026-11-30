@@ -1,5 +1,6 @@
 package com.vela.browser.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -53,8 +56,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.vela.browser.R
+import com.vela.browser.model.AppIcon
 import com.vela.browser.model.BrowserSettings
 import com.vela.browser.model.SearchEngine
 import com.vela.browser.model.SurfaceStyle
@@ -70,6 +78,7 @@ fun SettingsScreen(
     blockedCount: Int,
     onBack: () -> Unit,
     onSurfaceStyleChange: (SurfaceStyle) -> Unit,
+    onAppIconChange: (AppIcon) -> Unit,
     onSearchEngineChange: (SearchEngine) -> Unit,
     onUserAgentChange: (UserAgentMode) -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
@@ -153,6 +162,82 @@ fun SettingsScreen(
                                 onClick = { onSurfaceStyleChange(SurfaceStyle.SOLID) },
                                 modifier = Modifier.weight(1f)
                             )
+                        }
+                    }
+                }
+
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = "App icon",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.textPrimary
+                        )
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(vertical = 2.dp)
+                        ) {
+                            items(AppIcon.entries) { icon ->
+                                val selected = settings.appIcon == icon
+                                Column(
+                                    modifier = Modifier
+                                        .width(76.dp)
+                                        .clickable { onAppIconChange(icon) },
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(64.dp)
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .then(
+                                                if (selected) {
+                                                    Modifier.border(
+                                                        width = 2.dp,
+                                                        color = colors.accent,
+                                                        shape = RoundedCornerShape(18.dp)
+                                                    )
+                                                } else {
+                                                    Modifier.border(
+                                                        width = 1.dp,
+                                                        color = colors.divider,
+                                                        shape = RoundedCornerShape(18.dp)
+                                                    )
+                                                }
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (icon == AppIcon.VELA) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .background(Color(0xFF0F172A)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Image(
+                                                    painter = painterResource(R.drawable.ic_launcher_foreground),
+                                                    contentDescription = icon.label,
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            }
+                                        } else {
+                                            Image(
+                                                painter = painterResource(icon.previewRes),
+                                                contentDescription = icon.label,
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = icon.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (selected) colors.textPrimary else colors.textSecondary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
                     }
                 }

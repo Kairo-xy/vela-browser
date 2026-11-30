@@ -507,6 +507,7 @@ class MainActivity : ComponentActivity() {
                             blockedCount = blockedCount,
                             onBack = { showSettings = false },
                             onSurfaceStyleChange = viewModel::updateSurfaceStyle,
+                            onAppIconChange = viewModel::updateAppIcon,
                             onSearchEngineChange = viewModel::updateSearchEngine,
                             onUserAgentChange = viewModel::updateUserAgentMode,
                             onThemeModeChange = viewModel::updateThemeMode,

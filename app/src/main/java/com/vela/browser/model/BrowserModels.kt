@@ -1,7 +1,23 @@
 package com.vela.browser.model
 
 import android.graphics.Bitmap
+import androidx.annotation.DrawableRes
+import com.vela.browser.R
 import java.util.UUID
+
+enum class AppIcon(
+    val label: String,
+    val aliasClassName: String,
+    @DrawableRes val previewRes: Int
+) {
+    VELA("Vela", "com.vela.browser.LauncherVela", R.mipmap.ic_launcher),
+    BLUE_CAT("Cozy Cat", "com.vela.browser.LauncherBlueCat", R.drawable.icon_blue_cat),
+    PIXEL_NIGHT("Pixel Night", "com.vela.browser.LauncherPixelNight", R.drawable.icon_pixel_night),
+    PIXEL_WALK("Pixel Walk", "com.vela.browser.LauncherPixelWalk", R.drawable.icon_pixel_walk),
+    PIXEL_DAY("Pixel Day", "com.vela.browser.LauncherPixelDay", R.drawable.icon_pixel_day),
+    SHARK_CAT("Shark Cat", "com.vela.browser.LauncherSharkCat", R.drawable.icon_shark_cat),
+    BIG_EYES_CAT("Big Eyes", "com.vela.browser.LauncherBigEyesCat", R.drawable.icon_big_eyes_cat)
+}
 
 enum class SurfaceStyle(val label: String) {
     LIQUID_GLASS("Liquid glass"),
@@ -67,6 +83,7 @@ data class BrowserTab(
 
 data class BrowserSettings(
     val surfaceStyle: SurfaceStyle = SurfaceStyle.LIQUID_GLASS,
+    val appIcon: AppIcon = AppIcon.VELA,
     val searchEngine: SearchEngine = SearchEngine.DUCKDUCKGO,
     val userAgentMode: UserAgentMode = UserAgentMode.MOBILE,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
