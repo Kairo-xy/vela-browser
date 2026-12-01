@@ -4,6 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// First environment variable that is set AND non-blank (empty CI secrets count as unset).
+fun firstEnv(vararg names: String): String? =
+    names.firstNotNullOfOrNull { n -> System.getenv(n)?.takeIf { it.isNotBlank() } }
+
 android {
     namespace = "com.vela.browser"
     compileSdk = 35
@@ -19,25 +23,25 @@ android {
     }
 
     signingConfigs {
-        val keystorePath = System.getenv("RELEASE_KEYSTORE_PATH")
-            ?: System.getenv("VELA_KEYSTORE_PATH")
+        val keystorePath = firstEnv("RELEASE_KEYSTORE_PATH", "VELA_KEYSTORE_PATH")
             ?: (findProperty("RELEASE_KEYSTORE_PATH") as String?)
-        val keystorePassword = System.getenv("RELEASE_KEY_PASSWORD")
-            ?: System.getenv("VELA_KEYSTORE_PASSWORD")
-            ?: (findProperty("RELEASE_KEY_PASSWORD") as String?)
-        val keyAliasValue = System.getenv("RELEASE_KEY_ALIAS")
-            ?: System.getenv("VELA_KEY_ALIAS")
+        val storePasswordValue = firstEnv(
+            "RELEASE_STORE_PASSWORD",
+            "RELEASE_KEYSTORE_PASSWORD",
+            "VELA_KEYSTORE_PASSWORD",
+            "RELEASE_KEY_PASSWORD"
+        ) ?: (findProperty("RELEASE_STORE_PASSWORD") as String?)
+        val keyAliasValue = firstEnv("RELEASE_KEY_ALIAS", "VELA_KEY_ALIAS")
             ?: (findProperty("RELEASE_KEY_ALIAS") as String?)
-        val keyPasswordValue = System.getenv("RELEASE_KEY_PASSWORD")
-            ?: System.getenv("VELA_KEY_PASSWORD")
-            ?: keystorePassword
+        val keyPasswordValue = firstEnv("RELEASE_KEY_PASSWORD", "VELA_KEY_PASSWORD")
+            ?: storePasswordValue
 
-        if (!keystorePath.isNullOrBlank() && !keystorePassword.isNullOrBlank() &&
+        if (!keystorePath.isNullOrBlank() && !storePasswordValue.isNullOrBlank() &&
             !keyAliasValue.isNullOrBlank() && !keyPasswordValue.isNullOrBlank()
         ) {
             create("release") {
                 storeFile = file(keystorePath)
-                storePassword = keystorePassword
+                storePassword = storePasswordValue
                 keyAlias = keyAliasValue
                 keyPassword = keyPasswordValue
             }

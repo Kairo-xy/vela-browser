@@ -1,29 +1,43 @@
-name: Release Android APK
+name: Release (signed APK)
+
+# Builds a SIGNED, installable release APK + AAB and publishes it on the
+# Releases page, tagged and marked as "Latest".
+#
+#  - push to main      -> tag  v<versionName>-build.<run number>
+#  - push of a v* tag  -> uses that tag as-is
+#  - manual run        -> same as a push to main
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [ main ]
+    tags: [ 'v*' ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
   workflow_dispatch:
 
-permissions: {}
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
 
 jobs:
-  build:
-    name: Build & Sign Release
+  release:
+    name: Build, sign & publish
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -33,74 +47,108 @@ jobs:
         with:
           gradle-version: 8.11.1
 
-      - name: Decode release keystore
+      # Accepts either secret naming scheme (RELEASE_* or VELA_*) and fails
+      # early, with a clear message, if anything is missing.
+      - name: Prepare signing config
         env:
           RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
-        run: |
-          if [ -z "$RELEASE_KEYSTORE" ]; then
-            echo "RELEASE_KEYSTORE secret is not set" >&2
-            exit 1
-          fi
-          KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
-          printf '%s' "$RELEASE_KEYSTORE" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
-          echo "RELEASE_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
-
-      - name: Build signed release APK and AAB
-        env:
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          VELA_KEYSTORE_BASE64: ${{ secrets.VELA_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          VELA_KEYSTORE_PASSWORD: ${{ secrets.VELA_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-        run: gradle assembleRelease bundleRelease --no-daemon
-
-      - name: Verify APK signature
+          VELA_KEY_ALIAS: ${{ secrets.VELA_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          VELA_KEY_PASSWORD: ${{ secrets.VELA_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
+
+          KS_B64="${RELEASE_KEYSTORE:-${VELA_KEYSTORE_BASE64:-}}"
+          STORE_PW="${RELEASE_STORE_PASSWORD:-${RELEASE_KEYSTORE_PASSWORD:-${VELA_KEYSTORE_PASSWORD:-${RELEASE_KEY_PASSWORD:-}}}}"
+          ALIAS="${RELEASE_KEY_ALIAS:-${VELA_KEY_ALIAS:-}}"
+          KEY_PW="${RELEASE_KEY_PASSWORD:-${VELA_KEY_PASSWORD:-$STORE_PW}}"
+
+          missing=0
+          [ -n "$KS_B64" ]   || { echo "::error::Missing secret: RELEASE_KEYSTORE (base64 keystore)"; missing=1; }
+          [ -n "$STORE_PW" ] || { echo "::error::Missing secret: RELEASE_STORE_PASSWORD (keystore password)"; missing=1; }
+          [ -n "$ALIAS" ]    || { echo "::error::Missing secret: RELEASE_KEY_ALIAS"; missing=1; }
+          [ -n "$KEY_PW" ]   || { echo "::error::Missing secret: RELEASE_KEY_PASSWORD"; missing=1; }
+          [ "$missing" -eq 0 ] || exit 1
+
+          echo "::add-mask::$STORE_PW"
+          echo "::add-mask::$KEY_PW"
+
+          KS_PATH="$RUNNER_TEMP/release.jks"
+          printf '%s' "$KS_B64" | tr -d '[:space:]' | base64 --decode > "$KS_PATH"
+
+          # Make sure the keystore password + alias are actually correct.
+          keytool -list -keystore "$KS_PATH" -storepass "$STORE_PW" -alias "$ALIAS" > /dev/null \
+            || { echo "::error::Keystore could not be opened. Check the keystore, its password and the key alias."; exit 1; }
+
+          {
+            echo "RELEASE_KEYSTORE_PATH=$KS_PATH"
+            echo "RELEASE_STORE_PASSWORD=$STORE_PW"
+            echo "RELEASE_KEY_ALIAS=$ALIAS"
+            echo "RELEASE_KEY_PASSWORD=$KEY_PW"
+          } >> "$GITHUB_ENV"
+
+      - name: Build signed release APK + AAB
+        run: gradle assembleRelease bundleRelease --no-daemon --stacktrace
+
+      - name: Verify the APK is signed
+        run: |
+          set -euo pipefail
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
-          if [ -z "$APKSIGNER" ]; then
-            echo "apksigner not found under $ANDROID_HOME/build-tools" >&2
-            exit 1
-          fi
-          APK_PATH=$(find app/build/outputs/apk/release -name '*.apk' -type f | head -n 1)
-          if [ -z "$APK_PATH" ]; then
-            echo "Release APK not found" >&2
-            exit 1
-          fi
-          "$APKSIGNER" verify --verbose "$APK_PATH"
+          APK=$(find app/build/outputs/apk/release -name '*.apk' -type f | head -n 1)
+          [ -n "$APK" ] || { echo "::error::No release APK was produced"; exit 1; }
+          case "$APK" in
+            *unsigned*) echo "::error::APK is unsigned ($APK)"; exit 1 ;;
+          esac
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
 
-      - name: Delete keystore file
+      - name: Work out tag and file names
+        id: meta
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -n 1)
+            TAG="v${VERSION}-build.${GITHUB_RUN_NUMBER}"
+          fi
+          mkdir -p dist
+          cp app/build/outputs/apk/release/*.apk "dist/Vela-Browser-${TAG}.apk"
+          cp app/build/outputs/bundle/release/*.aab "dist/Vela-Browser-${TAG}.aab"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Remove keystore
         if: always()
-        run: rm -f "${{ env.RELEASE_KEYSTORE_PATH }}"
+        run: rm -f "$RUNNER_TEMP/release.jks"
 
-      - name: Upload release APK artifact
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: vela-browser-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          name: vela-browser-release
+          path: dist/*
           if-no-files-found: error
 
-      - name: Upload release AAB artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: vela-browser-release-aab
-          path: app/build/outputs/bundle/release/*.aab
-          if-no-files-found: error
-
-  release:
-    name: Publish GitHub Release
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
-    steps:
-      - name: Download release artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-
-      - name: Attach artifacts to GitHub Release
+      - name: Publish release (tagged, marked Latest)
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            artifacts/vela-browser-release-apk/*.apk
-            artifacts/vela-browser-release-aab/*.aab
+          tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Vela Browser ${{ steps.meta.outputs.tag }}
+          make_latest: true
+          prerelease: false
           generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.apk
+            dist/*.aab
+          body: |
+            ## Install
+            Download the **`.apk`** below and open it on your Android phone (Android 8.0+).
+            This build is **release-signed**, so it installs and updates normally.
+            You may need to allow "Install unknown apps" for your browser/file manager.
+
+            Built from commit `${{ github.sha }}`.
