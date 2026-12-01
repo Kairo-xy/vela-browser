@@ -39,16 +39,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # The Android SDK is preinstalled on ubuntu-latest (ANDROID_HOME), so no
-      # setup-android step is needed. Gradle downloads any missing platform.
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.11.1
 
-      # Accepts either secret naming scheme (RELEASE_* or VELA_*) and fails
-      # early, with a clear message, if anything is missing or wrong.
+      # Decodes the keystore and passes the secrets to Gradle.
+      # Accepts either secret naming scheme (RELEASE_* or VELA_*).
       - name: Prepare signing config
         env:
           RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
@@ -61,75 +58,23 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
           VELA_KEY_PASSWORD: ${{ secrets.VELA_KEY_PASSWORD }}
         run: |
-          set -uo pipefail
-
-          # Strip stray CR/LF that often sneak into pasted secrets.
-          clean() { printf '%s' "$1" | tr -d '\r\n'; }
+          set -eu
 
           KS_B64="${RELEASE_KEYSTORE:-${VELA_KEYSTORE_BASE64:-}}"
-          STORE_PW="$(clean "${RELEASE_STORE_PASSWORD:-${RELEASE_KEYSTORE_PASSWORD:-${VELA_KEYSTORE_PASSWORD:-${RELEASE_KEY_PASSWORD:-}}}}")"
-          ALIAS="$(clean "${RELEASE_KEY_ALIAS:-${VELA_KEY_ALIAS:-}}")"
-          KEY_PW="$(clean "${RELEASE_KEY_PASSWORD:-${VELA_KEY_PASSWORD:-$STORE_PW}}")"
+          STORE_PW="${RELEASE_STORE_PASSWORD:-${RELEASE_KEYSTORE_PASSWORD:-${VELA_KEYSTORE_PASSWORD:-${RELEASE_KEY_PASSWORD:-}}}}"
+          ALIAS="${RELEASE_KEY_ALIAS:-${VELA_KEY_ALIAS:-}}"
+          KEY_PW="${RELEASE_KEY_PASSWORD:-${VELA_KEY_PASSWORD:-$STORE_PW}}"
 
-          echo "Secrets present: keystore=$([ -n "$KS_B64" ] && echo yes || echo NO)" \
-               "store_password=$([ -n "$STORE_PW" ] && echo yes || echo NO)" \
-               "alias=$([ -n "$ALIAS" ] && echo yes || echo NO)" \
-               "key_password=$([ -n "$KEY_PW" ] && echo yes || echo NO)"
-
-          missing=0
-          [ -n "$KS_B64" ]   || { echo "::error::Missing secret: RELEASE_KEYSTORE (base64 keystore)"; missing=1; }
-          [ -n "$STORE_PW" ] || { echo "::error::Missing secret: RELEASE_STORE_PASSWORD (keystore password)"; missing=1; }
-          [ -n "$ALIAS" ]    || { echo "::error::Missing secret: RELEASE_KEY_ALIAS"; missing=1; }
-          [ -n "$KEY_PW" ]   || { echo "::error::Missing secret: RELEASE_KEY_PASSWORD"; missing=1; }
-          [ "$missing" -eq 0 ] || exit 1
+          if [ -z "$KS_B64" ] || [ -z "$STORE_PW" ] || [ -z "$ALIAS" ]; then
+            echo "::error::Signing secrets are missing (need RELEASE_KEYSTORE, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD)"
+            exit 1
+          fi
 
           echo "::add-mask::$STORE_PW"
           echo "::add-mask::$KEY_PW"
 
           KS_PATH="$RUNNER_TEMP/release.jks"
-          if ! printf '%s' "$KS_B64" | tr -d '[:space:]' | base64 --decode > "$KS_PATH" 2>/dev/null; then
-            echo "::error::RELEASE_KEYSTORE is not valid base64. Re-create it with: base64 -w0 release.jks"
-            exit 1
-          fi
-          echo "Decoded keystore size: $(wc -c < "$KS_PATH") bytes"
-          if [ "$(wc -c < "$KS_PATH")" -lt 500 ]; then
-            echo "::error::Decoded keystore is tiny - the secret is probably not a base64 keystore file."
-            exit 1
-          fi
-
-          # 1) Can the keystore be opened with this password? (output has no secrets)
-          if ! LIST_OUT="$(keytool -list -keystore "$KS_PATH" -storepass "$STORE_PW" 2>&1)"; then
-            echo "keytool said:"
-            echo "$LIST_OUT" | head -n 5
-            if echo "$LIST_OUT" | grep -qi 'password was incorrect\|tampered'; then
-              echo "::error::Wrong keystore password. Set RELEASE_STORE_PASSWORD to the KEYSTORE password."
-            else
-              echo "::error::Keystore is unreadable or corrupted. Re-encode it with: base64 -w0 release.jks"
-            fi
-            exit 1
-          fi
-
-          echo "Aliases found in keystore:"
-          echo "$LIST_OUT" | grep -iE 'PrivateKeyEntry|trustedCertEntry' | sed 's/,.*//' || true
-
-          # 2) Does the alias exist? (case-sensitive match on the alias name)
-          if ! echo "$LIST_OUT" | grep -qE "^${ALIAS},"; then
-            echo "::error::Alias '$ALIAS' not found. Set RELEASE_KEY_ALIAS to one of the aliases listed above."
-            exit 1
-          fi
-
-          # 3) Is the key password right?
-          TMP_P12="$RUNNER_TEMP/keycheck.p12"
-          if ! keytool -importkeystore -srckeystore "$KS_PATH" -srcstorepass "$STORE_PW" \
-               -srcalias "$ALIAS" -srckeypass "$KEY_PW" \
-               -destkeystore "$TMP_P12" -deststoretype PKCS12 -deststorepass "$STORE_PW" \
-               -noprompt > /dev/null 2>&1; then
-            rm -f "$TMP_P12"
-            echo "::error::Wrong key password. Set RELEASE_KEY_PASSWORD to the KEY password (may differ from the keystore password)."
-            exit 1
-          fi
-          rm -f "$TMP_P12"
-          echo "Keystore, alias and passwords check out."
+          printf '%s' "$KS_B64" | tr -d '[:space:]' | base64 --decode > "$KS_PATH"
 
           {
             echo "RELEASE_KEYSTORE_PATH=$KS_PATH"
