@@ -39,8 +39,8 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # The Android SDK is preinstalled on ubuntu-latest (ANDROID_HOME), so no
+      # setup-android step is needed. Gradle downloads any missing platform.
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
