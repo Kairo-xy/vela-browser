@@ -61,9 +61,9 @@ jobs:
           set -eu
 
           KS_B64="${RELEASE_KEYSTORE:-${VELA_KEYSTORE_BASE64:-}}"
-          STORE_PW="${RELEASE_STORE_PASSWORD:-${RELEASE_KEYSTORE_PASSWORD:-${VELA_KEYSTORE_PASSWORD:-${RELEASE_KEY_PASSWORD:-}}}}"
-          ALIAS="${RELEASE_KEY_ALIAS:-${VELA_KEY_ALIAS:-}}"
-          KEY_PW="${RELEASE_KEY_PASSWORD:-${VELA_KEY_PASSWORD:-$STORE_PW}}"
+          STORE_PW="$(printf '%s' "${RELEASE_STORE_PASSWORD:-${RELEASE_KEYSTORE_PASSWORD:-${VELA_KEYSTORE_PASSWORD:-${RELEASE_KEY_PASSWORD:-}}}}" | tr -d '\r\n')"
+          ALIAS="$(printf '%s' "${RELEASE_KEY_ALIAS:-${VELA_KEY_ALIAS:-}}" | tr -d '\r\n')"
+          KEY_PW="$(printf '%s' "${RELEASE_KEY_PASSWORD:-${VELA_KEY_PASSWORD:-$STORE_PW}}" | tr -d '\r\n')"
 
           if [ -z "$KS_B64" ] || [ -z "$STORE_PW" ] || [ -z "$ALIAS" ]; then
             echo "::error::Signing secrets are missing (need RELEASE_KEYSTORE, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD)"
