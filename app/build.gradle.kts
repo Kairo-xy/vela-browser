@@ -19,18 +19,27 @@ android {
     }
 
     signingConfigs {
-        val keystorePath = System.getenv("VELA_KEYSTORE_PATH")
-        val keystorePassword = System.getenv("VELA_KEYSTORE_PASSWORD")
-        val keyAliasEnv = System.getenv("VELA_KEY_ALIAS")
-        val keyPasswordEnv = System.getenv("VELA_KEY_PASSWORD")
+        val keystorePath = System.getenv("RELEASE_KEYSTORE_PATH")
+            ?: System.getenv("VELA_KEYSTORE_PATH")
+            ?: (findProperty("RELEASE_KEYSTORE_PATH") as String?)
+        val keystorePassword = System.getenv("RELEASE_KEY_PASSWORD")
+            ?: System.getenv("VELA_KEYSTORE_PASSWORD")
+            ?: (findProperty("RELEASE_KEY_PASSWORD") as String?)
+        val keyAliasValue = System.getenv("RELEASE_KEY_ALIAS")
+            ?: System.getenv("VELA_KEY_ALIAS")
+            ?: (findProperty("RELEASE_KEY_ALIAS") as String?)
+        val keyPasswordValue = System.getenv("RELEASE_KEY_PASSWORD")
+            ?: System.getenv("VELA_KEY_PASSWORD")
+            ?: keystorePassword
+
         if (!keystorePath.isNullOrBlank() && !keystorePassword.isNullOrBlank() &&
-            !keyAliasEnv.isNullOrBlank() && !keyPasswordEnv.isNullOrBlank()
+            !keyAliasValue.isNullOrBlank() && !keyPasswordValue.isNullOrBlank()
         ) {
             create("release") {
                 storeFile = file(keystorePath)
                 storePassword = keystorePassword
-                keyAlias = keyAliasEnv
-                keyPassword = keyPasswordEnv
+                keyAlias = keyAliasValue
+                keyPassword = keyPasswordValue
             }
         }
     }
@@ -39,7 +48,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
