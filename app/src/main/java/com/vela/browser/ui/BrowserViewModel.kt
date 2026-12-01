@@ -214,7 +214,8 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                         title = UrlUtils.displayHost(targetUrl).ifBlank { targetUrl },
                         isHome = false,
                         isLoading = true,
-                        progress = 10
+                        progress = 10,
+                        errorMessage = null
                     )
                 } else {
                     tab
@@ -239,6 +240,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                         progress = 0,
                         canGoBack = false,
                         canGoForward = false,
+                        errorMessage = null,
                         favicon = null
                     )
                 } else {
@@ -258,6 +260,8 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         progress: Int? = null,
         canGoBack: Boolean? = null,
         canGoForward: Boolean? = null,
+        errorMessage: String? = null,
+        clearError: Boolean = false,
         favicon: Bitmap? = null
     ) {
         var urlChanged = false
@@ -273,6 +277,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                         progress = progress ?: tab.progress,
                         canGoBack = canGoBack ?: tab.canGoBack,
                         canGoForward = canGoForward ?: tab.canGoForward,
+                        errorMessage = if (clearError) null else (errorMessage ?: tab.errorMessage),
                         favicon = favicon ?: tab.favicon
                     )
                 } else {

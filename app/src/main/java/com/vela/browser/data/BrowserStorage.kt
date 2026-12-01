@@ -40,7 +40,7 @@ class BrowserStorage(context: Context) {
             toolbarFloating = prefs.getBoolean(KEY_TOOLBAR_FLOATING, true),
             toolbarCornerRadiusDp = prefs.getFloat(KEY_TOOLBAR_CORNER_RADIUS, 24f).coerceIn(10f, 28f),
             showBackButton = prefs.getBoolean(KEY_SHOW_BACK_BTN, true),
-            showTabsButton = prefs.getBoolean(KEY_SHOW_TABS_BTN, true),
+            showTabsButton = prefs.getBoolean(KEY_SHOW_TABS_BTN, false),
             homeColumns = prefs.getInt(KEY_HOME_COLUMNS, 2).coerceIn(2, 3),
             showFavoritesOnHome = prefs.getBoolean(KEY_SHOW_FAVORITES_HOME, true),
             ambientWavesEnabled = prefs.getBoolean(KEY_AMBIENT_WAVES, true),

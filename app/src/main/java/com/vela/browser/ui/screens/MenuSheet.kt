@@ -1,10 +1,22 @@
 package com.vela.browser.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -23,21 +35,23 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FindInPage
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.rounded.Tab
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,10 +60,11 @@ import com.vela.browser.model.UserAgentMode
 import com.vela.browser.ui.components.LiquidGlassSurface
 import com.vela.browser.ui.theme.LocalVelaColors
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BrowserMenuSheet(
+fun FloatingMenuPopover(
+    visible: Boolean,
     activeTab: BrowserTab,
+    tabCount: Int,
     isFavorited: Boolean,
     userAgentMode: UserAgentMode,
     onDismiss: () -> Unit,
@@ -60,135 +75,184 @@ fun BrowserMenuSheet(
     onFindInPage: () -> Unit,
     onToggleDesktopSite: () -> Unit,
     onNewTab: (Boolean) -> Unit,
+    onOpenTabs: () -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val colors = LocalVelaColors.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = colors.surface,
-        contentColor = colors.textPrimary
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(160)),
+        exit = fadeOut(tween(130))
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            if (!activeTab.isHome) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    QuickActionTile(
-                        icon = Icons.AutoMirrored.Rounded.ArrowForward,
-                        label = "Forward",
-                        enabled = activeTab.canGoForward,
-                        onClick = { onDismiss(); onForward() },
-                        modifier = Modifier.weight(1f)
-                    )
-                    QuickActionTile(
-                        icon = if (isFavorited) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                        label = if (isFavorited) "Saved" else "Favorite",
-                        enabled = true,
-                        onClick = { onDismiss(); onToggleFavorite() },
-                        modifier = Modifier.weight(1f)
-                    )
-                    QuickActionTile(
-                        icon = Icons.Rounded.Share,
-                        label = "Share",
-                        enabled = true,
-                        onClick = { onDismiss(); onShare() },
-                        modifier = Modifier.weight(1f)
-                    )
-                    QuickActionTile(
-                        icon = Icons.Rounded.Home,
-                        label = "Home",
-                        enabled = true,
-                        onClick = { onDismiss(); onGoHome() },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.08f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+        )
+    }
 
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .navigationBarsPadding()
+            .padding(end = 16.dp, bottom = 72.dp),
+        contentAlignment = Alignment.BottomEnd
+    ) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = scaleIn(
+                initialScale = 0.35f,
+                transformOrigin = TransformOrigin(0.92f, 1.0f),
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ) + fadeIn(tween(150)),
+            exit = scaleOut(
+                targetScale = 0.4f,
+                transformOrigin = TransformOrigin(0.92f, 1.0f),
+                animationSpec = tween(140)
+            ) + fadeOut(tween(120))
+        ) {
             LiquidGlassSurface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                elevation = 2.dp
+                modifier = Modifier
+                    .width(276.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    ),
+                shape = RoundedCornerShape(26.dp),
+                elevation = 16.dp,
+                isIncognito = activeTab.isIncognito
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    MenuListRow(
+                    if (!activeTab.isHome) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            IconButton(
+                                onClick = { onDismiss(); onForward() },
+                                enabled = activeTab.canGoForward
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = "Forward",
+                                    tint = if (activeTab.canGoForward) colors.textPrimary else colors.textSecondary.copy(alpha = 0.35f),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            IconButton(onClick = { onDismiss(); onToggleFavorite() }) {
+                                Icon(
+                                    imageVector = if (isFavorited) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                                    contentDescription = "Favorite",
+                                    tint = if (isFavorited) colors.accent else colors.textPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            IconButton(onClick = { onDismiss(); onShare() }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = "Share",
+                                    tint = colors.textPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            IconButton(onClick = { onDismiss(); onFindInPage() }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FindInPage,
+                                    contentDescription = "Find",
+                                    tint = colors.textPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            IconButton(onClick = { onDismiss(); onGoHome() }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Home,
+                                    contentDescription = "Home",
+                                    tint = colors.textPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        HorizontalDivider(color = colors.divider)
+                    }
+
+                    MenuRow(
                         icon = Icons.Rounded.Add,
-                        title = "New Tab",
+                        title = "New tab",
                         onClick = { onDismiss(); onNewTab(false) }
                     )
-                    HorizontalDivider(color = colors.divider)
-                    MenuListRow(
+                    MenuRow(
                         icon = Icons.Rounded.Shield,
-                        title = "New Private Tab",
+                        title = "New private tab",
                         onClick = { onDismiss(); onNewTab(true) }
                     )
+                    MenuRow(
+                        icon = Icons.Rounded.History,
+                        title = "History",
+                        onClick = { onDismiss(); onOpenHistory() }
+                    )
+                    MenuRow(
+                        icon = Icons.Rounded.Download,
+                        title = "Downloads",
+                        onClick = { onDismiss(); onOpenDownloads() }
+                    )
                     if (!activeTab.isHome) {
-                        HorizontalDivider(color = colors.divider)
-                        MenuListRow(
-                            icon = Icons.Rounded.FindInPage,
-                            title = "Find in Page",
-                            onClick = { onDismiss(); onFindInPage() }
-                        )
-                        HorizontalDivider(color = colors.divider)
-                        MenuListRow(
+                        MenuRow(
                             icon = if (userAgentMode == UserAgentMode.DESKTOP) {
                                 Icons.Rounded.Smartphone
                             } else {
                                 Icons.Rounded.Computer
                             },
                             title = if (userAgentMode == UserAgentMode.DESKTOP) {
-                                "Switch to Mobile Site"
+                                "Mobile site"
                             } else {
-                                "Request Desktop Site"
+                                "Desktop site"
                             },
                             onClick = { onDismiss(); onToggleDesktopSite() }
                         )
                     }
-                }
-            }
 
-            LiquidGlassSurface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                elevation = 2.dp
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    MenuListRow(
-                        icon = Icons.Rounded.Bookmarks,
-                        title = "Favorites",
-                        onClick = { onDismiss(); onOpenBookmarks() }
-                    )
                     HorizontalDivider(color = colors.divider)
-                    MenuListRow(
-                        icon = Icons.Rounded.History,
-                        title = "History",
-                        onClick = { onDismiss(); onOpenHistory() }
-                    )
-                    HorizontalDivider(color = colors.divider)
-                    MenuListRow(
-                        icon = Icons.Rounded.Download,
-                        title = "Downloads",
-                        onClick = { onDismiss(); onOpenDownloads() }
-                    )
-                    HorizontalDivider(color = colors.divider)
-                    MenuListRow(
-                        icon = Icons.Rounded.Settings,
-                        title = "Browser Settings",
-                        onClick = { onDismiss(); onOpenSettings() }
-                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        PopoverBottomTile(
+                            icon = Icons.Rounded.Tab,
+                            label = "Tabs ($tabCount)",
+                            onClick = { onDismiss(); onOpenTabs() },
+                            modifier = Modifier.weight(1f)
+                        )
+                        PopoverBottomTile(
+                            icon = Icons.Rounded.Bookmarks,
+                            label = "Bookmarks",
+                            onClick = { onDismiss(); onOpenBookmarks() },
+                            modifier = Modifier.weight(1f)
+                        )
+                        PopoverBottomTile(
+                            icon = Icons.Rounded.Tune,
+                            label = "Settings",
+                            onClick = { onDismiss(); onOpenSettings() },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
@@ -196,49 +260,7 @@ fun BrowserMenuSheet(
 }
 
 @Composable
-private fun QuickActionTile(
-    icon: ImageVector,
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colors = LocalVelaColors.current
-    LiquidGlassSurface(
-        modifier = modifier
-            .height(68.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(enabled = enabled, onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        elevation = 2.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (enabled) colors.textPrimary else colors.textSecondary.copy(alpha = 0.4f),
-                modifier = Modifier.size(21.dp)
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (enabled) colors.textPrimary else colors.textSecondary.copy(alpha = 0.4f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun MenuListRow(
+private fun MenuRow(
     icon: ImageVector,
     title: String,
     onClick: () -> Unit
@@ -248,7 +270,7 @@ private fun MenuListRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 18.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -262,6 +284,38 @@ private fun MenuListRow(
             text = title,
             style = MaterialTheme.typography.bodyLarge,
             color = colors.textPrimary
+        )
+    }
+}
+
+@Composable
+private fun PopoverBottomTile(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalVelaColors.current
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = colors.textPrimary,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

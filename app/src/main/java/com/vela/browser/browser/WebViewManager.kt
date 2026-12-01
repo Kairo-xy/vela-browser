@@ -15,6 +15,7 @@ import android.webkit.GeolocationPermissions
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -36,6 +37,8 @@ class WebViewManager(
         progress: Int?,
         canGoBack: Boolean?,
         canGoForward: Boolean?,
+        errorMessage: String?,
+        clearError: Boolean,
         favicon: Bitmap?
     ) -> Unit,
     private val onRecordHistory: (tabId: String, title: String, url: String) -> Unit,
@@ -184,8 +187,34 @@ class WebViewManager(
                         12,
                         view?.canGoBack() ?: false,
                         view?.canGoForward() ?: false,
+                        null,
+                        true,
                         favicon
                     )
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?
+                ) {
+                    super.onReceivedError(view, request, error)
+                    if (request?.isForMainFrame == true) {
+                        val desc = error?.description?.toString()?.takeIf { it.isNotBlank() }
+                            ?: "ERR_CONNECTION_FAILED"
+                        onTabUpdated(
+                            tabId,
+                            request.url?.toString(),
+                            null,
+                            false,
+                            100,
+                            view?.canGoBack() ?: false,
+                            view?.canGoForward() ?: false,
+                            desc,
+                            false,
+                            null
+                        )
+                    }
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
@@ -199,6 +228,8 @@ class WebViewManager(
                         100,
                         view?.canGoBack() ?: false,
                         view?.canGoForward() ?: false,
+                        null,
+                        false,
                         null
                     )
                     if (!url.isNullOrBlank()) {
@@ -221,6 +252,8 @@ class WebViewManager(
                             newProgress,
                             view?.canGoBack() ?: false,
                             view?.canGoForward() ?: false,
+                            null,
+                            false,
                             null
                         )
                     }
@@ -228,13 +261,13 @@ class WebViewManager(
 
                 override fun onReceivedTitle(view: WebView?, title: String?) {
                     super.onReceivedTitle(view, title)
-                    onTabUpdated(tabId, null, title, null, null, null, null, null)
+                    onTabUpdated(tabId, null, title, null, null, null, null, null, false, null)
                 }
 
                 override fun onReceivedIcon(view: WebView?, icon: Bitmap?) {
                     super.onReceivedIcon(view, icon)
                     if (icon != null) {
-                        onTabUpdated(tabId, null, null, null, null, null, null, icon)
+                        onTabUpdated(tabId, null, null, null, null, null, null, null, false, icon)
                     }
                 }
 

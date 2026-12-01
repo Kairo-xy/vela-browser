@@ -115,6 +115,7 @@ data class BrowserTab(
     val canGoBack: Boolean = false,
     val canGoForward: Boolean = false,
     val isHome: Boolean = true,
+    val errorMessage: String? = null,
     val favicon: Bitmap? = null
 )
 
@@ -130,7 +131,7 @@ data class BrowserSettings(
     val toolbarFloating: Boolean = true,
     val toolbarCornerRadiusDp: Float = 24f,
     val showBackButton: Boolean = true,
-    val showTabsButton: Boolean = true,
+    val showTabsButton: Boolean = false,
     val homeColumns: Int = 2,
     val showFavoritesOnHome: Boolean = true,
     val ambientWavesEnabled: Boolean = true,

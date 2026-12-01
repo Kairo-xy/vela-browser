@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -280,69 +281,67 @@ fun TabSwitcherOverlay(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            LiquidGlassSurface(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(50.dp)
-                    .clickable {
-                        onNewTab(false)
-                        onDismiss()
-                    },
-                shape = CircleShape,
-                elevation = 10.dp
+            LiquidGlassIconButton(
+                onClick = {
+                    onNewTab(false)
+                    onDismiss()
+                },
+                size = 50.dp
             ) {
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = null,
-                        tint = colors.textPrimary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "New Tab",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = colors.textPrimary
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = "New tab",
+                    tint = colors.textPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
             }
 
             LiquidGlassSurface(
                 modifier = Modifier
-                    .weight(1f)
-                    .height(50.dp)
+                    .height(46.dp)
                     .clickable {
                         onNewTab(true)
                         onDismiss()
                     },
                 shape = CircleShape,
-                elevation = 10.dp,
-                isIncognito = true
+                elevation = 8.dp
             ) {
                 Row(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.padding(horizontal = 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    Text(
+                        text = "${tabs.size} ${if (tabs.size == 1) "tab" else "tabs"}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary
+                    )
                     Icon(
                         imageVector = Icons.Rounded.Shield,
-                        contentDescription = null,
+                        contentDescription = "New private tab",
                         tint = colors.incognitoAccent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Private",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White
+                        modifier = Modifier.size(16.dp)
                     )
                 }
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(50.dp)
+                    .clip(CircleShape)
+                    .background(colors.accent)
+                    .clickable(onClick = onDismiss),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = "Done",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
+                )
             }
         }
     }

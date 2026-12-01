@@ -35,13 +35,17 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -50,12 +54,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -75,13 +82,12 @@ import com.vela.browser.browser.WebViewManager
 import com.vela.browser.model.ThemeMode
 import com.vela.browser.model.UserAgentMode
 import com.vela.browser.ui.BrowserViewModel
-import com.vela.browser.ui.components.AddressEditOverlay
 import com.vela.browser.ui.components.FloatingBottomBar
 import com.vela.browser.ui.components.LiquidGlassSurface
 import com.vela.browser.ui.screens.AppearanceStudioScreen
 import com.vela.browser.ui.screens.BookmarksSheet
-import com.vela.browser.ui.screens.BrowserMenuSheet
 import com.vela.browser.ui.screens.DownloadsSheet
+import com.vela.browser.ui.screens.FloatingMenuPopover
 import com.vela.browser.ui.screens.HistorySheet
 import com.vela.browser.ui.screens.HomeScreen
 import com.vela.browser.ui.screens.SettingsScreen
@@ -123,8 +129,10 @@ class MainActivity : ComponentActivity() {
 
         webViewManager = WebViewManager(
             context = this,
-            onTabUpdated = { tabId, url, title, isLoading, progress, canGoBack, canGoForward, favicon ->
-                viewModel.updateTabState(tabId, url, title, isLoading, progress, canGoBack, canGoForward, favicon)
+            onTabUpdated = { tabId, url, title, isLoading, progress, canGoBack, canGoForward, errorMessage, clearError, favicon ->
+                viewModel.updateTabState(
+                    tabId, url, title, isLoading, progress, canGoBack, canGoForward, errorMessage, clearError, favicon
+                )
             },
             onRecordHistory = { tabId, title, url ->
                 viewModel.recordHistory(tabId, title, url)
@@ -363,12 +371,77 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    if (activeTab.errorMessage != null && !activeTab.isHome) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(colors.background)
+                                .padding(horizontal = 32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CloudOff,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(44.dp)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "This page could not be loaded",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = activeTab.errorMessage ?: "",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.textSecondary
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                TextButton(
+                                    onClick = { webViewManager.getWebView(activeTab.id)?.reload() }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Try again")
+                                }
+                            }
+                        }
+                    }
+
+                    if (showAddressOverlay) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = { showAddressOverlay = false }
+                                )
+                        )
+                    }
+
                     FloatingBottomBar(
                         visible = isToolbarVisible || activeTab.isHome,
+                        isEditing = showAddressOverlay,
                         activeTab = activeTab,
                         tabCount = tabs.size,
+                        favorites = favorites,
+                        history = history,
                         onBack = handleBack,
-                        onAddressClick = { showAddressOverlay = true },
+                        onStartEditing = { showAddressOverlay = true },
+                        onStopEditing = { showAddressOverlay = false },
+                        onSubmitUrl = { input ->
+                            showAddressOverlay = false
+                            openUrlInActiveTab(input)
+                        },
                         onRefreshOrStop = {
                             val wv = webViewManager.getWebView(activeTab.id) ?: return@FloatingBottomBar
                             if (activeTab.isLoading) wv.stopLoading() else wv.reload()
@@ -378,24 +451,6 @@ class MainActivity : ComponentActivity() {
                         onSwipeTab = { delta -> viewModel.switchTabByDelta(delta) },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
-
-                    AnimatedVisibility(
-                        visible = showAddressOverlay,
-                        enter = fadeIn(tween(180)),
-                        exit = fadeOut(tween(150))
-                    ) {
-                        AddressEditOverlay(
-                            initialUrl = if (activeTab.isHome) "" else activeTab.url,
-                            isIncognito = activeTab.isIncognito,
-                            favorites = favorites,
-                            history = history,
-                            onSubmit = { input ->
-                                showAddressOverlay = false
-                                openUrlInActiveTab(input)
-                            },
-                            onDismiss = { showAddressOverlay = false }
-                        )
-                    }
 
                     AnimatedVisibility(
                         visible = showTabSwitcher,
@@ -430,53 +485,54 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    if (showMenuSheet) {
-                        BrowserMenuSheet(
-                            activeTab = activeTab,
-                            isFavorited = viewModel.isFavorited(activeTab.url),
-                            userAgentMode = settings.userAgentMode,
-                            onDismiss = { showMenuSheet = false },
-                            onForward = {
-                                val wv = webViewManager.getWebView(activeTab.id)
-                                if (wv != null && wv.canGoForward()) wv.goForward()
-                            },
-                            onGoHome = {
-                                webViewManager.disposeWebView(activeTab.id)
-                                viewModel.returnActiveTabToHome()
-                            },
-                            onToggleFavorite = {
-                                if (activeTab.url.isNotBlank()) {
-                                    viewModel.addOrToggleFavorite(activeTab.title, activeTab.url)
+                    FloatingMenuPopover(
+                        visible = showMenuSheet,
+                        activeTab = activeTab,
+                        tabCount = tabs.size,
+                        isFavorited = viewModel.isFavorited(activeTab.url),
+                        userAgentMode = settings.userAgentMode,
+                        onDismiss = { showMenuSheet = false },
+                        onForward = {
+                            val wv = webViewManager.getWebView(activeTab.id)
+                            if (wv != null && wv.canGoForward()) wv.goForward()
+                        },
+                        onGoHome = {
+                            webViewManager.disposeWebView(activeTab.id)
+                            viewModel.returnActiveTabToHome()
+                        },
+                        onToggleFavorite = {
+                            if (activeTab.url.isNotBlank()) {
+                                viewModel.addOrToggleFavorite(activeTab.title, activeTab.url)
+                            }
+                        },
+                        onShare = {
+                            if (activeTab.url.isNotBlank()) {
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, activeTab.title)
+                                    putExtra(Intent.EXTRA_TEXT, activeTab.url)
                                 }
-                            },
-                            onShare = {
-                                if (activeTab.url.isNotBlank()) {
-                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, activeTab.title)
-                                        putExtra(Intent.EXTRA_TEXT, activeTab.url)
-                                    }
-                                    context.startActivity(Intent.createChooser(shareIntent, "Share link"))
-                                }
-                            },
-                            onFindInPage = { showFindInPage = true },
-                            onToggleDesktopSite = {
-                                val next = if (settings.userAgentMode == UserAgentMode.DESKTOP) {
-                                    UserAgentMode.MOBILE
-                                } else {
-                                    UserAgentMode.DESKTOP
-                                }
-                                viewModel.updateUserAgentMode(next)
-                                webViewManager.applySettings(settings.copy(userAgentMode = next), isDark)
-                                webViewManager.getWebView(activeTab.id)?.reload()
-                            },
-                            onNewTab = { incognito -> viewModel.createTab(isIncognito = incognito) },
-                            onOpenBookmarks = { showBookmarksSheet = true },
-                            onOpenHistory = { showHistorySheet = true },
-                            onOpenDownloads = { showDownloadsSheet = true },
-                            onOpenSettings = { showSettings = true }
-                        )
-                    }
+                                context.startActivity(Intent.createChooser(shareIntent, "Share link"))
+                            }
+                        },
+                        onFindInPage = { showFindInPage = true },
+                        onToggleDesktopSite = {
+                            val next = if (settings.userAgentMode == UserAgentMode.DESKTOP) {
+                                UserAgentMode.MOBILE
+                            } else {
+                                UserAgentMode.DESKTOP
+                            }
+                            viewModel.updateUserAgentMode(next)
+                            webViewManager.applySettings(settings.copy(userAgentMode = next), isDark)
+                            webViewManager.getWebView(activeTab.id)?.reload()
+                        },
+                        onNewTab = { incognito -> viewModel.createTab(isIncognito = incognito) },
+                        onOpenTabs = { showTabSwitcher = true },
+                        onOpenBookmarks = { showBookmarksSheet = true },
+                        onOpenHistory = { showHistorySheet = true },
+                        onOpenDownloads = { showDownloadsSheet = true },
+                        onOpenSettings = { showSettings = true }
+                    )
 
                     if (showBookmarksSheet) {
                         BookmarksSheet(
